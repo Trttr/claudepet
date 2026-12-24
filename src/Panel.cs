@@ -143,7 +143,7 @@ class PixelMenu : PixelWindow
 }
 
 // 设置窗口
-class PixelPanel : PixelWindow
+partial class PixelPanel : PixelWindow
 {
     static readonly string[] Face = { "############", "############", "##.######.##", "##.######.##", "############", "############", ".#.#....#.#.", ".#.#....#.#." };
     static readonly string[] Cross = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
@@ -155,7 +155,12 @@ class PixelPanel : PixelWindow
     double hue, sat, val;
     string dirty;
     int tab;
-    public int Tab { get { return tab; } set { tab = value; High = tab == 2 ? 238 : 216; } }
+    public int Tab { get { return tab; } set { tab = value; int h = tab == 2 ? 238 : 216; MoreHigh(ref h); High = h; } }
+
+    // 自己编译时可以另外加标签页；没有加就什么都不做
+    partial void MoreTabs(List<string> names);
+    partial void MoreHigh(ref int high);
+    partial void MorePaint(Pix g);
 
     public PixelPanel(double dpi, Choices my, Sprite sprite) : base("claudepet " + Words.T("设置"), dpi)
     {
@@ -193,19 +198,21 @@ class PixelPanel : PixelWindow
         g.Map(Cross, Pix.White, x.X + 5, x.Y + 4);
         Hot(x, Close);
 
-        var tabs = new[] { "动作", "外观", "习惯" };
-        for (int i = 0; i < 3; i++)
+        var tabs = new List<string> { "动作", "外观", "习惯" };
+        MoreTabs(tabs);
+        int step = 237 / tabs.Count;
+        for (int i = 0; i < tabs.Count; i++)
         {
             int n = i;
-            var r = new Rectangle(8 + i * 79, 25, 76, 18);
+            var r = new Rectangle(8 + i * step, 25, step - 3, 18);
             bool me = Tab == i;
             g.Block(me ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
             g.Fill(me ? Pix.Clay : Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             g.Center(Words.T(tabs[i]), me ? Pix.White : Pix.Ink, r);
-            if (i == 2 && !me && Updates.Now == Updates.Is.Found) g.Block(Pix.Clay, r.Right - 9, r.Y + 4, 5, 5);
+            if (i == 2 && Updates.Now == Updates.Is.Found) g.Block(me ? Pix.White : Pix.Clay, r.Right - 9, r.Y + 4, 5, 5);
             Hot(r, () => Tab = n);
         }
-        if (Tab == 0) Actions(g); else if (Tab == 1) Looks(g); else Habits(g);
+        if (Tab == 0) Actions(g); else if (Tab == 1) Looks(g); else if (Tab == 2) Habits(g); else MorePaint(g);
     }
 
     void Actions(Pix g)
@@ -322,6 +329,7 @@ class PixelPanel : PixelWindow
         string say = now == Updates.Is.Found ? Words.T("更新到") + " " + Updates.Show(Updates.Next)
             : Words.T(now == Updates.Is.Checking ? "检查中" : now == Updates.Is.Loading ? "下载中" : now == Updates.Is.Latest ? "已是最新" : now == Updates.Is.Failed ? "没连上" : "立即检查");
         Button(g, say, Wide - 114, y + 23, 98, 19, now != Updates.Is.Checking && now != Updates.Is.Loading, () => my.Do("update"));
+        if (now == Updates.Is.Found) g.Block(Pix.Clay, Wide - 23, y + 26, 5, 5);
     }
 
     // 每点一下半小时，转一圈回来；跳过和另一头一样的时间

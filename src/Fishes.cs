@@ -34,6 +34,15 @@ class Fish
         "bb..accccc...",
         "b.....b.b...." };
 
+    // 不是鱼：有新版本时飘下来的信
+    public static readonly Fish Letter = F("信", 0, 0, "wFFFDF6 eCBB89A rE5484D RB02F3A",
+        "...........rr.", "wwwwwwwwwwrrrr", "wewwwwwwwwrrrr", "wwewwwwwwwwRR.", "wwwewwwwwewww.", "wwwwewwwewwww.", "wwwwweeewwwww.", "wwwwwwwwwwwww.", "eeeeeeeeeeeee.");
+
+    public static readonly Fish Opened = F("拆开的信", 0, 0, "wFFFDF6 eCBB89A iE9DDC6",
+        "....iiiii....", "..iiiiiiiii..", "eeeeeeeeeeeee", "wewwwwwwwwwew", "wwweewwweewww", "wwwwweeewwwww", "wwwwwwwwwwwww", "eeeeeeeeeeeee");
+    public static readonly Fish Peek = F("露出一截的信", 0, 0, "wFFFDF6 eCBB89A pF1ECDD l8E97A6 g3FA66A",
+        "..ppppppppp..", "..pgpllpllp..", "eeeeeeeeeeeee", "wewwwwwwwwwew", "wwweewwweewww", "wwwwweeewwwww", "wwwwwwwwwwwww", "eeeeeeeeeeeee");
+
     public static readonly Fish[] All = {
         F("沙丁鱼", 10, 0, "aB9C8DA b3F6FA8 cF3F7FC k1B2030",
             "b...bbbbb..", "bb.bbbbbbb.", ".baaaaaaaka", "bb.ccccccc.", "b....c....."),

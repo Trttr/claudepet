@@ -229,12 +229,12 @@ class Program
     void WatchUpdates()
     {
         Action<Action> here = a => petWin.Dispatcher.BeginInvoke(a);
-        Updates.Changed = () => here(() => { if (panel != null) panel.Redraw(); });
+        Updates.Changed = () => here(() => { pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); });
         Updates.Restart = () => here(() => { tray.Visible = false; Application.Current.Shutdown(); });
         Updates.Tidy();
         Startup.Follow();
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每天一次
-        t.Tick += (s, e) => { t.Interval = TimeSpan.FromDays(1); if (my.Updates && Updates.Now != Updates.Is.Found) Updates.Check(); };
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次
+        t.Tick += (s, e) => { t.Interval = TimeSpan.FromHours(4); if (my.Updates && Updates.Now != Updates.Is.Found) Updates.Check(); };
         t.Start();
     }
 
@@ -444,7 +444,9 @@ class Program
         if (!pressed) return;
         pressed = false;
         petWin.ReleaseMouseCapture();
-        if (pet.Dragging) pet.Drop(velX, velY); else pet.Poke();
+        if (pet.Dragging) pet.Drop(velX, velY);
+        else if (pet.Telling >= 0) { pet.Interrupt(); ShowPanel(); panel.Tab = 2; panel.Redraw(); }      // 正在说有新版本：点它就去更新
+        else pet.Poke();
     }
 
     // ---------- 菜单和设置 ----------

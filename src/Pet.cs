@@ -106,6 +106,14 @@ class Pet
     // 深夜提醒：Clocks 是各屏幕任务栏上时间的水平位置
     public List<double> Clocks = new List<double>();
     public bool Late;
+    public bool News;                   // 有新版本：过一阵收到一封信
+    public double Telling = -1;         // 不是 -1 就是正拿着信
+    public double Wind = -1;            // 刮了多久的风，-1 是没风
+    public int WindDir = 1;
+    public double Smack = -1, Baffled = -1;         // 拍在脸上多久了；看不懂多久了
+    public bool Rays;                   // 手里的东西周围有一圈放射线
+    public double CatchFlat;            // 手里的东西被拍扁多少，负的是往高里弹
+    double newsIn;
     // 手里的时间照片。CardX / CardY 是中心；HasCard 手里有没有；CardSunk 下半截还插在任务栏里
     public double CardX, CardY, CardW = 38, CardH = 18, Tap;
     public bool HasCard, CardSunk, Knocking;                // Knocking：两只手拿着，Tap 是右手抬起来准备拍的程度
@@ -142,8 +150,8 @@ class Pet
     public int LapShow;                             // 窗口里是什么：0 代码，1 敲命令和等结果，2 失败
     double tLap, codeIn = 90, snowIn = 1200;                       // codeIn / snowIn：还有多久才可能再写代码 / 堆雪人
 
-    // 钓鱼：坐在边上（SitY 往下坐了多少），朝 BedSide 那边甩竿
-    public double SitY, Rod, RodAngle, RodBend;     // Rod 鱼竿拿出来多少，RodAngle 抬多高（度），RodBend 竿尖往下弯多少度
+    // 钓鱼：站着朝 BedSide 那边甩竿。Both 是另一只手伸过来帮忙握竿的程度
+    public double Both, Rod, RodAngle, RodBend;     // Rod 鱼竿拿出来多少，RodAngle 抬多高（度），RodBend 竿尖往下弯多少度
     public bool RodRest;                            // 鱼竿插在旁边（两只手要抱鱼）
     public int Line;                                // 线：0 收着，1 连着浮漂，2 连着鱼
     public double BobX, BobY, Pool, Ring = 9;       // 浮漂的位置，水面展开多少，上一圈水纹过了多久
@@ -151,9 +159,11 @@ class Pet
     public Fish Catch;                              // 钓上来的东西
     public double CatchX, CatchY;                   // 它的中心
     public int CatchTurn, Flop;                     // 转了几个四分之一圈，正往哪边扭
+    public double CatchSize = 1, Shine = -1;        // 收起来时越来越小；举起来闪了多久，-1 是没在闪
     public bool Holding;                            // 抱在胸前
     public const double PoolX = 64;                 // 水面中心离它多远
     bool reeling;
+    double tBoth;
     double fishIn = 240;
     readonly List<Fish> lately = new List<Fish>();  // 最近钓过的，先不重复
 
@@ -204,6 +214,7 @@ class Pet
             case "listen": a = Listen(14, true); break;
             case "code": a = Code(); break;
             case "fish": a = GoFishing(); break;
+            case "news": a = Tell(); break;
         }
         act = AfterLanding(a).GetEnumerator();
     }
@@ -262,7 +273,7 @@ class Pet
         WipeSide = 0; Drops = 0;
         Fond = Happy = false; hatTip = 0;
         Lap = tLap = LapOpen = LapText = Stow = 0; Toe = ToeUp = 0; LapShow = 0;
-        SitY = Rod = Pool = 0; Line = 0; Catch = null; RodRest = Sunk = Holding = reeling = false; CatchTurn = Flop = 0;
+        Both = tBoth = Rod = Pool = 0; Line = 0; Catch = null; RodRest = Sunk = Holding = reeling = false; CatchTurn = Flop = 0; CatchSize = 1; Shine = -1; Telling = Wind = Smack = Baffled = -1; CatchFlat = 0; Rays = false;
     }
 
     // ---------- 每帧 ----------
@@ -296,7 +307,7 @@ class Pet
         Cover = Toward(Cover, tCover, 3);
         Bed = Toward(Bed, tBed, 2.8); Lamp = Toward(Lamp, tLamp, 3.2);
         Rise = Toward(Rise, tRise, Bed > 0 ? 45 : 160);
-        Lap = Toward(Lap, tLap, 3.6); LapTime += dt; codeIn -= dt; snowIn -= dt; fishIn -= dt; Ring += dt;
+        Lap = Toward(Lap, tLap, 3.6); LapTime += dt; codeIn -= dt; snowIn -= dt; fishIn -= dt; Ring += dt; Both = Toward(Both, tBoth, 9);
         Soft.Step(dt); BedSoft.Step(dt); LampSoft.Step(dt);
         Breath += dt; Tap = Toward(Tap, tTap, 16);
         Push = Ease(Push, tPush, 16);
@@ -319,6 +330,7 @@ class Pet
             if (d < 220 && d > 1) { lx = dx / d; ly = dy / d; }
         }
         if (gazeX != 0 || gazeY != 0) { lx = gazeX; ly = gazeY; }
+        newsIn = News ? newsIn - dt : 0;
         nudgeIn = Late ? nudgeIn - dt : Math.Max(nudgeIn, 60);
         LookX = Ease(LookX, lx, 8); LookY = Ease(LookY, ly, 8);
 
@@ -746,6 +758,7 @@ class Pet
         done++; free = false;
         if (On != null && On.Id < 0) On = null;
         if (!greeted) { greeted = true; return Wave(); }
+        if (News && newsIn <= 0) return Tell();
         if (wearing && !Music) return TakeOff();
         if (Music && (!wearing || rnd.Next(100) < (Calm ? 85 : 28))) return Listen(12 + rnd.NextDouble() * 14, false);
         if (Calm) { if (codeIn < 0 && rnd.Next(6) == 0) return Code(); if (fishIn < 0 && rnd.Next(6) == 0) return GoFishing(); if (rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
@@ -765,6 +778,113 @@ class Pet
         if (fishIn < 0 && rnd.Next(100) < 60) return GoFishing();
         if (Scene != null || Globe != null || r < 95 && snowIn > 0) return Wave();
         return snowIn < 0 ? BuildSnowman() : Wave();
+    }
+
+    // 有新版本：一阵风把一封信拍在脸上，掀开偷看，看不懂，塞回去举给你看，蹦几下，再收起来
+    IEnumerable<int> Tell()
+    {
+        newsIn = 1800;                                        // 半小时后再说
+        Telling = 0; tTurn = 0; BedSide = 1; reeling = true;
+        Catch = Fish.Letter; CatchTurn = 0;
+        double hold = -2 - Catch.High;
+        int d = WindDir = X - ZoneAt(X, Y).L < 150 ? -1 : ZoneAt(X, Y).R - X < 150 ? 1 : rnd.Next(2) * 2 - 1;     // 从宽敞的那边吹来
+        CatchX = -d * 170; CatchY = -60;
+        for (Wind = 0; Wind < 1.2; Wind += dt)                // 起风了，信被卷着翻过来，越来越快
+        {
+            double k = Math.Pow(Math.Max(0, (Wind - .4) / .8), 1.7);
+            tTilt = Wind > .15 ? d * 2 : 0; tLean = d; pomPull = d * 9;
+            gazeX = -d; gazeY = k > 0 && k < .4 ? -1 : 0; tEye = k > 0 ? 1.25 : 1;
+            CatchX = -d * 170 * (1 - k); CatchY = -60 + 36 * k - Math.Sin(k * 9) * 12 * (1 - k); CatchTurn = (int)(k * 8) % 4;
+            yield return 0;
+        }
+        CatchX = 0; CatchY = -24; CatchTurn = 0;              // 啪叽！拍扁在脸上，人往后一仰
+        Tilt = tTilt = d * 4; crouchV = 90; ArmL = ArmR = 1; Hands(1); Smack = 0; pomPull = -d * 9;
+        for (int n = 0; n < 8; n++)
+            Bits.Add(new Bit { Dust = true, White = n % 2 == 0, X = (n % 4 - 1.5) * 14, Y = n < 4 ? -34 : -18, VX = (n % 4 - 1.5) * 60, VY = n < 4 ? -70 : -20, G = 300, Life = .5 });
+        for (double t = 0; t < .95; t += dt)
+        {
+            Wind += dt; Smack += dt;
+            CatchFlat = t < .1 ? .5 : t < .2 ? .3 : t < .28 ? -.15 : t < .36 ? .12 : 0;      // 扁，弹回来，再晃一下
+            if (t > .25) { tTilt = 0; pomPull = 0; tLean = 0; Hands(.3); }
+            if (t > .55) CatchY = -24 + Q2(10 * (t - .55) / .4);                             // 顺着脸慢慢滑下来
+            yield return 0;
+        }
+        Smack = Wind = -1; Hands(0); Holding = true; gazeX = 0; gazeY = 1; tEye = 1.2; Nod = 2;
+        double low = CatchY;
+        for (double t = 0; t < .12; t += dt) { CatchY = low + (hold - low) * Smooth(t / .12); yield return 0; }
+        CatchY = hold; Nod = 0; tEye = 1;
+        foreach (var _ in Wait(.3)) yield return 0;
+
+        gazeY = .01;                                          // 身子不动，眼睛左右瞄瞄有没有人
+        foreach (int look in new[] { -1, 1 })
+        {
+            gazeX = look * 1.5;
+            foreach (var _ in Wait(.5)) yield return 0;
+        }
+        gazeX = 0; gazeY = 1;
+        foreach (var _ in Swap(Fish.Opened, .25)) yield return 0;                            // 掀开一条缝，往里瞅
+        Catch = Fish.Peek; CatchY = -2 - Catch.High;
+        for (double t = 0; t < 1; t += dt) { gazeX = -.8 + 1.6 * (t % .5 / .5); yield return 0; }
+        gazeX = -d * 1.5; gazeY = .01;                        // 再瞄一眼旁边
+        foreach (var _ in Wait(.4)) yield return 0;
+        gazeY = 1; tEye = 1.15;                               // 还是看不懂
+        for (Baffled = 0; Baffled < 1.5; Baffled += dt) { gazeX = Baffled < .7 ? -.8 + 1.6 * (Baffled / .7) : 0; yield return 0; }
+        Baffled = -1; tEye = 1;
+        foreach (var _ in Swap(Fish.Opened, .12)) yield return 0;                            // 赶紧塞回去，按两下
+        Catch = Fish.Letter; CatchY = hold;
+        for (int n = 0; n < 2; n++)
+        {
+            CatchFlat = .12; Nod = 2; foreach (var _ in Wait(.09)) yield return 0;
+            CatchFlat = 0; Nod = 0; foreach (var _ in Wait(.09)) yield return 0;
+        }
+        foreach (var _ in HoldUp(-34)) yield return 0;
+        Happy = false; tEye = 1.1; Rays = true;               // 看着你：你瞅瞅，你瞅瞅嘛
+        for (int i = 0; i < 3; i++)
+        {
+            for (int n = 0; n < 2; n++) foreach (var _ in Jump(n == 0 ? 5 : 8)) yield return 0;
+            foreach (var _ in Wait(i < 2 ? .9 : 1.4)) yield return 0;      // 举着等你看
+        }
+        Rays = false;
+        foreach (var _ in PutAway()) yield return 0;
+        Happy = reeling = false; Telling = -1;
+    }
+
+    static double Q2(double v) { return Math.Round(v / 2) * 2; }
+
+    // 手里换一样东西，底边不动
+    IEnumerable<int> Swap(Fish f, double secs)
+    {
+        Catch = f; CatchY = -2 - f.High;
+        foreach (var _ in Wait(secs)) yield return 0;
+    }
+
+    // 把怀里的东西举到头顶，底边在 bottom
+    IEnumerable<int> HoldUp(double bottom)
+    {
+        reeling = true; gazeX = 0; gazeY = -1;
+        double from = CatchY, top = bottom - Catch.High;
+        tSink = 3;
+        foreach (var _ in Wait(.1)) yield return 0;
+        tSink = 0;
+        for (double t = 0; t < .2; t += dt) { CatchY = from + (top - from) * Smooth(t / .2); yield return 0; }
+        CatchY = top; Happy = true; gazeY = 0;
+    }
+
+    // 收下来，越来越小，揣进怀里
+    IEnumerable<int> PutAway()
+    {
+        double top = CatchY;
+        Shine = -1;
+        for (double t = 0; t < .3; t += dt)
+        {
+            double k = Smooth(t / .3);
+            CatchY = top + (-16 - top) * k; CatchSize = 1 - .8 * k;
+            yield return 0;
+        }
+        Catch = null; CatchSize = 1; Holding = false; Nod = 2;
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 0;
+        foreach (var _ in Wait(.4)) yield return 0;
     }
 
     // 很晚了：走到时间旁边，把时间拔出来放在胸前，拍一拍给你看，再塞回去，伸个懒腰，示范一下睡觉
@@ -1102,7 +1222,7 @@ class Pet
     void Hands(double arm) { tArmL = tArmR = arm; }
 
     // ---------- 钓鱼 ----------
-    // 坐在窗口或任务栏边上，脚垂下去，甩竿，等鱼上钩，拉上来抱给你看，再放回去
+    // 甩竿，等鱼上钩，拉上来举给你看，再收起来
     IEnumerable<int> GoFishing()
     {
         fishIn = 600 + rnd.NextDouble() * 500;
@@ -1116,7 +1236,6 @@ class Pet
         reeling = true;
         for (double t = 0; t < .25; t += dt) { Rod = Smooth(t / .25); yield return 0; }
         Rod = 1;
-        foreach (var _ in Seat(8)) yield return 0;
 
         for (int i = 2 + rnd.Next(2); i > 0; i--)
         {
@@ -1129,26 +1248,10 @@ class Pet
         }
 
         gazeY = 0; tEye = 1; reeling = true;                  // 收工
-        foreach (var _ in Seat(0)) yield return 0;
         Raise(.7);
         for (double t = 0; t < .25; t += dt) { Rod = 1 - Smooth(t / .25); Pool = Math.Min(Pool, Rod); yield return 0; }
         Rod = Pool = 0; reeling = false; Raise(0); gazeX = 0; tTurn = 0;
         foreach (var _ in Wait(.4)) yield return 0;
-    }
-
-    // 轻轻一跳坐下，或者站起来
-    IEnumerable<int> Seat(double to)
-    {
-        double from = SitY;
-        bool was = reeling; reeling = true;
-        for (double t = 0; t < .26; t += dt)
-        {
-            double k = t / .26;
-            SitY = from + (to - from) * k - Math.Sin(Math.PI * k) * 7;
-            yield return 0;
-        }
-        SitY = to; reeling = was;
-        if (to > 0) { Nod = 2; foreach (var _ in Wait(.09)) yield return 0; Nod = 0; }
     }
 
     IEnumerable<int> Swing(double angle, double bend, double secs)
@@ -1172,7 +1275,7 @@ class Pet
         foreach (var _ in Wait(.12)) yield return 0;
         tTilt = s; Raise(.3);
         foreach (var _ in Swing(38, -22, .11)) yield return 0;
-        double x0 = s * 62, y0 = -46;
+        double x0 = s * 62, y0 = -54;
         Line = 1; Sunk = false;
         for (double t = 0; t < .42; t += dt)
         {
@@ -1218,18 +1321,19 @@ class Pet
     IEnumerable<int> Pull(int s, double secs, double bend)
     {
         reeling = true; Strain = true; tEye = 1; Raise(.45);
+        if (secs > .6) { tBoth = 1; tSink = 3; Raise(.25); }              // 难拽的：两只手一起，重心放低
         double from = RodAngle, splash = .3, t = 0;
         foreach (var _ in Struggle(secs, s))
         {
             t += dt;
             double k = Math.Min(1, t / .15), tug = t % .7 < .42 ? 1 : 0;
-            RodAngle = from + (66 - from) * k; RodBend = (bend + (int)(t * 14) % 2 * 5 - tug * 6) * k;
+            RodAngle = from + ((secs > .6 ? 52 : 66) - from) * k; RodBend = (bend + (int)(t * 14) % 2 * 5 - tug * 6) * k;
             BobX = s * (PoolX + Math.Round(Math.Sin(t * 9) * bend / 12));
             tTilt = secs > .6 && tug == 0 ? s : -s * 3;
             if (t > splash) { splash += .32; Splash(BobX, 3); }
             yield return 0;
         }
-        Strain = false;
+        Strain = false; tBoth = 0; tSink = 0;
     }
 
     IEnumerable<int> Land(int s, Fish f)
@@ -1237,7 +1341,7 @@ class Pet
         foreach (var _ in Pull(s, f.Heavy == 0 ? .3 : f.Heavy == 1 ? .9 : 2 + rnd.NextDouble() * .8, 30 + f.Heavy * 22)) yield return 0;
         Splash(s * PoolX, 6 + f.Heavy * 4);
         Catch = f; Line = 2; Sunk = false; tTilt = -s; tEye = 1.3; Raise(.8); gazeY = -1;
-        double from = RodAngle, bend = RodBend, low = f.Wide, high = -10 + f.High;
+        double from = RodAngle, bend = RodBend, low = f.Wide, high = Math.Min(-18 + f.High, -f.High);
         const double secs = .56;
         for (double t = 0; t < secs; t += dt)                 // 出水，翻一圈，落进怀里
         {
@@ -1272,33 +1376,29 @@ class Pet
         }
         else
         {
-            foreach (var _ in Wait(.35)) yield return 0;
-            gazeX = gazeY = 0; Happy = true;
-            if (f.Rare || f.Heavy == 2) Hearts(3);
-            double glint = 0;
-            for (double t = 0; t < (f.Rare ? 3 : 1.9); t += dt)
-            {
-                tTilt = t % .8 < .4 ? -1 : 1;
-                if (f.Rare && t > glint) { glint += .16; Bits.Add(new Bit { Dust = true, White = true, X = (rnd.NextDouble() - .5) * 44, Y = -2 - rnd.NextDouble() * 24, VY = -6, Life = .35 }); }
-                yield return 0;
-            }
-            Happy = false; tTilt = 0;
+            foreach (var _ in Wait(.25)) yield return 0;
+            foreach (var _ in HoldUp(Hat >= 0 ? -30 : -32)) yield return 0;       // 双手举到头顶，亮晶晶
+            double shown = f.Rare ? 3 : f.Heavy == 2 ? 2.3 : 1.7;
+            for (Shine = 0; Shine < shown; Shine += dt) yield return 0;
+            foreach (var _ in PutAway()) yield return 0;
+            Happy = false; tEye = 1; gazeX = tTurn = s;
+            RodRest = false; Raise(.4);
+            foreach (var _ in Wait(.15)) yield return 0;
+            yield break;
         }
 
         Holding = false; reeling = true; tEye = 1; gazeY = 0;
-        int to = f.Junk ? -s : s;                             // 鱼放回水里，杂物扔到身后
-        gazeX = tTurn = to; tArmL = tArmR = .8;
-        double y0 = CatchY, end = f.Junk ? -f.High : f.Wide + 6, far = f.Junk ? 78 : PoolX;
+        gazeX = tTurn = -s; tArmL = tArmR = .8;               // 杂物扔到身后
+        double y0 = CatchY;
         for (double t = 0; t < .5; t += dt)
         {
             double k = t / .5;
-            CatchX = to * far * k; CatchY = y0 + (end - y0) * k - Math.Sin(Math.PI * k) * 34;
-            CatchTurn = f.Junk ? (int)(k * 4) : k < .55 ? 0 : 3;
+            CatchX = -s * 78 * k; CatchY = y0 + (-f.High - y0) * k - Math.Sin(Math.PI * k) * 34;
+            CatchTurn = (int)(k * 4);
             yield return 0;
         }
         Catch = null; CatchTurn = 0;
-        if (!f.Junk) Splash(s * PoolX, 6);
-        else for (int i = 0; i < 4; i++) Bits.Add(new Bit { Dust = true, White = true, X = to * far + i * 4 - 6, Y = -4, VX = (i - 1.5) * 16, VY = -10, Life = .35 });
+        for (int i = 0; i < 4; i++) Bits.Add(new Bit { Dust = true, White = true, X = -s * 78 + i * 4 - 6, Y = -4, VX = (i - 1.5) * 16, VY = -10, Life = .35 });
         Hands(0); gazeX = tTurn = s;
         foreach (var _ in Wait(.35)) yield return 0;
         RodRest = false; Raise(.4);
@@ -1329,7 +1429,7 @@ class Pet
         {
             if (lately.Contains(f) || (r -= f.Chance) >= 0) continue;
             lately.Add(f);
-            if (lately.Count > 9) lately.RemoveAt(0);
+            while (lately.Count > 9) lately.RemoveAt(0);
             return f;
         }
         return Fish.All[0];
