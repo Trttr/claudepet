@@ -56,7 +56,7 @@ To exit, right-click the pet and select **Quit**.
 </tr>
 </table>
 
-**Fish**: catches one of 20 kinds of fish, or a piece of junk, and lets the fish go.
+**Fish**: catches one of 20 kinds of fish, or a piece of junk.
 
 <img src="docs/fish.gif" width="840" alt="Fish">
 
@@ -82,9 +82,11 @@ Settings are saved in `settings.txt` next to the program.
 
 ## Updates
 
-The program checks GitHub for a new release shortly after it starts and once a day. When one is available, a dot appears next to **Settings** in the menu, and it can be installed from the **Habits** tab. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
+The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **Habits** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
 
-Version 1.0 has no update feature and must be replaced by hand.
+<img src="docs/update.gif" width="840" alt="The wind blows a letter to the pet, which holds it up">
+
+The letter was added in version 1.3. Version 1.0 has no update feature and must be replaced by hand.
 
 ## Building
 
@@ -176,7 +178,7 @@ Windows 10 或 11，无需安装。
 </tr>
 </table>
 
-**钓鱼**：共有 20 种鱼，也可能钓到杂物，鱼会放回水里。
+**钓鱼**：共有 20 种鱼，也可能钓到杂物。
 
 <img src="docs/fish.gif" width="840" alt="钓鱼">
 
@@ -202,9 +204,11 @@ Windows 10 或 11，无需安装。
 
 ## 更新
 
-程序启动后不久会到 GitHub 检查新版本，之后每天检查一次。有新版本时，菜单中的**设置**旁会出现圆点，可在**习惯**页中安装。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
+程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**习惯**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
 
-1.0 版没有更新功能，需要手动替换。
+<img src="docs/update.gif" width="840" alt="风吹来一封信，宠物将信举起">
+
+收信提醒从 1.3 版开始提供。1.0 版没有更新功能，需要手动替换。
 
 ## 编译
 
