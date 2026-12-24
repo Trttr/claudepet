@@ -56,6 +56,10 @@ To exit, right-click the pet and select **Quit**.
 </tr>
 </table>
 
+**Fish**: catches one of 20 kinds of fish, or a piece of junk, and lets the fish go.
+
+<img src="docs/fish.gif" width="840" alt="Fish">
+
 **Sled**: slides until it reaches the edge of the screen.
 
 <img src="docs/sled.gif" width="840" alt="Sled">
@@ -171,6 +175,10 @@ Windows 10 或 11，无需安装。
 <td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="打招呼"><br><b>打招呼</b><br>挥手</td>
 </tr>
 </table>
+
+**钓鱼**：共有 20 种鱼，也可能钓到杂物，鱼会放回水里。
+
+<img src="docs/fish.gif" width="840" alt="钓鱼">
 
 **滑雪橇**：滑行至屏幕边缘。
 

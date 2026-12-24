@@ -217,8 +217,11 @@ static class Art
     {
         foreach (var b in p.Bits) if (b.Sled) DrawSled(dc, b.X, b.Y, p.SledDir, (int)(b.Age * 12) % 4);    // 撞飞的雪橇，从身后飞过
         if (p.Stars) Stars(dc, p, false);
+        if (p.Pool > 0) DrawPool(dc, p);
+        if (p.Rod > 0) DrawRod(dc, p);
         if (p.InBed) DrawBed(dc, s, p); else DrawFigure(dc, s, p);
         if (p.Lap > 0) DrawKeys(dc, p);
+        if (p.Catch != null) DrawCatch(dc, s, p);
         if (p.Stars) Stars(dc, p, true);
         foreach (var b in p.Bits)
             if (b.Sled) continue;
@@ -352,6 +355,90 @@ static class Art
         var m = CodeLines[line % CodeLines.Length];
         for (int n = 1; n < m.Length; n += 2) sum += m[n];
         return sum;
+    }
+
+    // ---------- 钓鱼 ----------
+    static readonly Brush[] Pond = { B("#CFE8FA"), B("#5FA8DC"), B("#3F86C2"), B("#8CC4EC") };          // 边上的亮线、水、深水、水纹
+    static readonly Brush Cane = B("#8A5A34"), CaneTip = B("#C08A55"), Cork = B("#4A3324"), Thread = B("#F1F5FB"), Thread2 = B("#4E596C"), FishEdge = B("#2A2F3D");
+
+    // 一小片水面，从中间往两边展开
+    static void DrawPool(DrawingContext dc, Pet p)
+    {
+        double cx = Math.Round(p.BedSide * Pet.PoolX / Cell), half = Math.Round(13 * p.Pool);
+        if (half < 1) return;
+        Box(dc, Pond[0], cx - half, -1, half * 2, 1);
+        Box(dc, Pond[1], cx - half - 1, 0, half * 2 + 2, 2);
+        if (half > 3) { Box(dc, Pond[2], cx - half + 1, 2, half * 2 - 2, 1); Box(dc, Pond[3], cx - half + 3, 1, 4, 1); Box(dc, Pond[3], cx + half - 6, 0, 3, 1); }
+        double r = Math.Round(2 + p.Ring * 14);               // 水纹往外荡
+        if (r < half - 1) foreach (int d in new[] { -1, 1 }) Box(dc, White, cx + d * r - 1, r < 6 ? -1 : 0, 2, 1);
+    }
+
+    static double Hold(Pet p) { return -20 - Q((p.BedSide < 0 ? p.ArmL : p.ArmR) * 12) + Q(p.SitY); }
+
+    // 鱼竿：握把粗，越往尖越细，鱼一拉就弯。线从竿尖连到浮漂或鱼嘴
+    static void DrawRod(DrawingContext dc, Pet p)
+    {
+        int s = p.BedSide;
+        double x0 = p.RodRest ? 34 : 20, y0 = p.RodRest ? 0 : Hold(p), len = 50 * p.Rod;
+        double a = (p.RodRest ? 68 : p.RodAngle) * Math.PI / 180, b = p.RodRest ? a : (p.RodAngle - p.RodBend) * Math.PI / 180;
+        double x1 = x0 + Math.Cos(a) * len * .55, y1 = y0 - Math.Sin(a) * len * .55, x2 = x1 + Math.Cos(b) * len * .45, y2 = y1 - Math.Sin(b) * len * .45;
+        double mx = x0 + Math.Cos(a) * len * .7, my = y0 - Math.Sin(a) * len * .7;
+        if (p.Line == 1) Cord(dc, s * x2, y2, p.BobX, p.BobY - (p.Sunk ? 0 : 4), p.Strain || p.Sunk ? 0 : 7);
+        else if (p.Line == 2 && p.Catch != null) Cord(dc, s * x2, y2, p.CatchX, p.CatchY - (p.CatchTurn == 1 ? p.Catch.Wide : 0), 0);
+        const int n = 40;
+        for (int i = 0; i <= n; i++)
+        {
+            double k = i / (double)n, u = 1 - k;
+            double x = u * u * x0 + 2 * u * k * mx + k * k * x2, y = u * u * y0 + 2 * u * k * my + k * k * y2;
+            Dot(dc, k < .2 ? Cork : k < .62 ? Cane : CaneTip, s * x, y);
+            if (k < .2) Dot(dc, Cork, s * x, y + Cell);
+        }
+        if (p.Line == 1 && !p.Sunk)
+        {
+            double fx = Math.Floor(p.BobX / Cell), fy = Math.Round(p.BobY / Cell);
+            Box(dc, Pal['h'], fx, fy - 2, 1, 1); Box(dc, SledInk['R'], fx - 1, fy - 1, 3, 1); Box(dc, White, fx - 1, fy, 3, 1);
+        }
+    }
+
+    static void Dot(DrawingContext dc, Brush b, double x, double y) { Box(dc, b, Math.Floor(x / Cell), Math.Floor(y / Cell), 1, 1); }
+
+    static void Cord(DrawingContext dc, double x0, double y0, double x1, double y1, double sag)
+    {
+        int n = (int)(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0) + sag * 2) / Cell) + 1;
+        for (int i = 0; i <= n; i++)
+        {
+            double k = i / (double)n;
+            Dot(dc, i % 4 < 2 ? Thread : Thread2, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.Sin(Math.PI * k) * sag * (Math.Abs(x1 - x0) > 6 ? 1 : 0));
+        }
+    }
+
+    // 钓上来的东西：描一圈深边。抱着的时候两只手托在两头
+    static void DrawCatch(DrawingContext dc, Sprite s, Pet p)
+    {
+        var f = p.Catch;
+        int w = f.Wide, h = f.High;
+        bool flip = p.BedSide < 0;
+        bool water = !p.Holding && Math.Abs(p.CatchX) > Pet.PoolX * .6;
+        if (water) dc.PushClip(new RectangleGeometry(new Rect(-200, -200, 400, 200)));                      // 水面以下看不见
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < h; r++)
+                for (int c = 0; c < w; c++)
+                {
+                    char ch = f.Map[r][c];
+                    if (ch == '.') continue;
+                    int a = c - w / 2, b = r - h / 2, t;
+                    if (p.Flop != 0) b += a < -w / 6 ? p.Flop : a > w / 6 ? -p.Flop : 0;                    // 扑腾：一头翘一头沉
+                    for (int i = 0; i < p.CatchTurn; i++) { t = a; a = b; b = -t - 1; }
+                    if (flip) a = -a - 1;
+                    double x = Math.Round(p.CatchX / Cell) + a, y = Math.Round(p.CatchY / Cell) + b;
+                    if (pass == 1) Box(dc, f.Ink[ch], x, y, 1, 1);
+                    else { Box(dc, FishEdge, x - 1, y, 3, 1); Box(dc, FishEdge, x, y - 1, 1, 3); }
+                }
+        if (water) dc.Pop();
+        if (!p.Holding) return;
+        double reach = Q(Math.Max(w, 9)), lift = p.Flop * Cell;
+        Hand(dc, s, -reach - 6, Q(p.CatchY) - 4 + (flip ? -lift : lift));
+        Hand(dc, s, reach - 2, Q(p.CatchY) - 4 - (flip ? -lift : lift));
     }
 
     // 头顶的问号：蹦出来，然后轻轻上下浮。描一圈深边，什么背景上都看得清
@@ -600,6 +687,7 @@ static class Art
             dc.PushTransform(new TranslateTransform(0, -Cell * 2));
         }
         dc.PushTransform(new TranslateTransform(0, sink));
+        dc.PushTransform(new TranslateTransform(0, Q(p.SitY)));             // 坐下：整个人低一截，脚垂到边沿下面
         for (int i = 0; i < s.Feet.Count; i++)
         {
             if (p.Dragging || p.Kick > .5)                    // 悬空：四条腿姿势一致，不各动各的
@@ -680,7 +768,7 @@ static class Art
             if (p.Phones >= 1)                                // 耳机跟着帽子走，也不切开
                 Moved(dc, d => DrawPhones(d, p, s.Body.Box.X + s.Body.Box.Width / 2, p.Hat >= 0 ? brim : s.Body.Box.Y + Cell * 2), tilt * Cell, jump);
         }
-        dc.Pop(); dc.Pop();
+        dc.Pop(); dc.Pop(); dc.Pop();
         if (p.Skates) dc.Pop();
     }
     static readonly double[][] Cuts = { new double[] { -24 }, new double[] { -16, -24 }, new double[] { -16, -24, -28 }, new double[] { -12, -16, -24, -28 } };
@@ -788,8 +876,8 @@ static class Art
     static void DrawUpper(DrawingContext dc, Sprite s, Pet p, bool bouncing, bool face)
     {
         double tuck = Q(8 * Math.Min(1, p.Lie * 3));          // 躺下时手收到身子后面
-        if (s.ArmL != null && p.WipeSide >= 0) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
-        if (s.ArmR != null && !p.Knocking && p.WipeSide <= 0) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
+        if (s.ArmL != null && p.WipeSide >= 0 && !p.Holding) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
+        if (s.ArmR != null && !p.Knocking && !p.Holding && p.WipeSide <= 0) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
         Rect t = s.Body.Box;
         double down = p.Hat >= 0 ? Q(p.HatDown) : 0;
         double brim = t.Y + Cell * 2 - Q(p.HatLift) + down;

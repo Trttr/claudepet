@@ -213,7 +213,7 @@ class PixelPanel : PixelWindow
         g.Text(Words.T("让它去做"), Pix.Faint, 9, 50);
         var list = new List<string[]> {
             new[] { "堆雪人", "snow" }, new[] { "去散步", "walk" }, new[] { "爬窗口", "climb" }, new[] { "滑雪橇", "skate" }, new[] { "跳一跳", "jump" },
-            new[] { "打招呼", "wave" }, new[] { "睡一会儿", "sleep" }, new[] { "拔时间", "clock" }, new[] { "听歌", "listen" }, new[] { "写代码", "code" } };
+            new[] { "打招呼", "wave" }, new[] { "睡一会儿", "sleep" }, new[] { "拔时间", "clock" }, new[] { "听歌", "listen" }, new[] { "写代码", "code" }, new[] { "钓鱼", "fish" } };
         if (my.TwoScreens) list.Add(new[] { "去另一屏", "cross" });
         Grid(g, list, 65);
         g.Text(Words.T("雪人"), Pix.Faint, 9, 167);

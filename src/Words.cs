@@ -11,7 +11,7 @@ static class Words
         { "动作", "Actions" }, { "外观", "Looks" }, { "习惯", "Habits" },
         { "让它去做", "Ask it to" }, { "雪人", "Snowman" },
         { "堆雪人", "Snowman" }, { "去散步", "Stroll" }, { "爬窗口", "Climb" }, { "去另一屏", "Next screen" }, { "滑雪橇", "Sled" },
-        { "跳一跳", "Jump" }, { "打招呼", "Say hi" }, { "睡一会儿", "Nap" }, { "拔时间", "Show time" }, { "听歌", "Music" }, { "写代码", "Code" },
+        { "跳一跳", "Jump" }, { "打招呼", "Say hi" }, { "睡一会儿", "Nap" }, { "拔时间", "Show time" }, { "听歌", "Music" }, { "写代码", "Code" }, { "钓鱼", "Fish" },
         { "融化", "Melt" }, { "打包", "Pack" }, { "展开", "Unpack" },
         { "大小", "Size" }, { "迷你", "XS" }, { "小", "S" }, { "中", "M" }, { "大", "L" },
         { "帽子", "Hat" }, { "耳机颜色", "Headphones" }, { "自定义", "Custom" }, { "从", "From" }, { "到", "to" },
