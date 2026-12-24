@@ -20,9 +20,9 @@ To close it, right-click the pet and choose **Quit**.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/click.gif" width="270" alt="Click"><br><b>Click</b><br>Hearts</td>
-<td align="center" width="33%"><img src="docs/pet.gif" width="270" alt="Rub its head"><br><b>Rub its head</b><br>No button needed. It leans into your hand</td>
-<td align="center" width="33%"><img src="docs/grab.gif" width="270" alt="Pick it up"><br><b>Pick it up</b><br>Hold it for a while and it gets puzzled</td>
+<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="Click"><br><b>Click</b><br>Hearts</td>
+<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="Rub its head"><br><b>Rub its head</b><br>No button needed. It leans into your hand</td>
+<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="Pick it up"><br><b>Pick it up</b><br>Hold it for a while and it gets puzzled</td>
 </tr>
 </table>
 
@@ -30,27 +30,30 @@ To close it, right-click the pet and choose **Quit**.
 
 <img src="docs/throw.gif" width="840" alt="Throw it">
 
-**Move the snowman** · Drag it and it turns into a bundle, then rebuilds wherever you put it down
-
-<img src="docs/bundle.gif" width="405" alt="Move the snowman">
+<table>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="Move the snowman"><br><b>Move the snowman</b><br>Drag it. It turns into a bundle and rebuilds where you put it down</td>
+<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="Snow globe"><br><b>Snow globe</b><br>Pack the snow scene up from the settings. Double-click the globe to unpack it</td>
+</tr>
+</table>
 
 ## What it does by itself
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/code.gif" width="270" alt="Write code"><br><b>Write code</b><br>Build fails. Hide everything, act innocent</td>
-<td align="center" width="33%"><img src="docs/sleep.gif" width="270" alt="Take a nap"><br><b>Take a nap</b><br>Bed, lamp and quilt included</td>
-<td align="center" width="33%"><img src="docs/music.gif" width="270" alt="Listen along"><br><b>Listen along</b><br>Nods along while your music player is playing</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="Write code"><br><b>Write code</b><br>Build fails. Hide everything, act innocent</td>
+<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="Take a nap"><br><b>Take a nap</b><br>Bed, lamp and quilt included</td>
+<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="Listen along"><br><b>Listen along</b><br>Nods along while your music player is playing</td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/clock.gif" width="270" alt="Bedtime reminder"><br><b>Bedtime reminder</b><br>Late at night it pulls the clock out of the taskbar</td>
-<td align="center" width="33%"><img src="docs/hat.gif" width="270" alt="Fall from high up"><br><b>Fall from high up</b><br>The hat slips down over its body</td>
-<td align="center" width="33%"><img src="docs/jump.gif" width="270" alt="Jump"><br><b>Jump</b><br>For no particular reason</td>
+<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="Bedtime reminder"><br><b>Bedtime reminder</b><br>Late at night it pulls the clock out of the taskbar</td>
+<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="Fall from high up"><br><b>Fall from high up</b><br>The hat slips down over its body</td>
+<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="Stroll"><br><b>Stroll</b><br>On the desktop, or on top of your windows</td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/wave.gif" width="270" alt="Say hi"><br><b>Say hi</b><br>A small wave</td>
-<td align="center" width="33%"><img src="docs/snowman.gif" width="270" alt="Build a snowman"><br><b>Build a snowman</b><br>Now and then, with its own snowfall</td>
-<td align="center" width="33%"><img src="docs/globe.gif" width="270" alt="Snow globe"><br><b>Snow globe</b><br>Pack the snow scene up, unpack it later</td>
+<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="Build a snowman"><br><b>Build a snowman</b><br>Now and then, with its own snowfall</td>
+<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="Jump"><br><b>Jump</b><br>For no particular reason</td>
+<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="Say hi"><br><b>Say hi</b><br>A small wave</td>
 </tr>
 </table>
 
@@ -58,7 +61,7 @@ To close it, right-click the pet and choose **Quit**.
 
 <img src="docs/sled.gif" width="840" alt="Ride a sled">
 
-You can also ask for any of these from the settings. It hides while a program is full screen and comes back afterwards.
+You can also ask for most of these from the settings, or send it to your next screen. It hides while a program is full screen and comes back afterwards.
 
 ## Settings
 
@@ -110,9 +113,9 @@ This is an unofficial fan project, not made or endorsed by Anthropic. The charac
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/click.gif" width="270" alt="点一下"><br><b>点一下</b><br>冒爱心</td>
-<td align="center" width="33%"><img src="docs/pet.gif" width="270" alt="摸摸头"><br><b>摸摸头</b><br>不用按键，来回蹭，它会往你手上靠</td>
-<td align="center" width="33%"><img src="docs/grab.gif" width="270" alt="拎起来"><br><b>拎起来</b><br>拎久了它会冒问号</td>
+<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="点一下"><br><b>点一下</b><br>冒爱心</td>
+<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="摸摸头"><br><b>摸摸头</b><br>不用按键，来回蹭，它会往你手上靠</td>
+<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="拎起来"><br><b>拎起来</b><br>拎久了它会冒问号</td>
 </tr>
 </table>
 
@@ -120,27 +123,30 @@ This is an unofficial fan project, not made or endorsed by Anthropic. The charac
 
 <img src="docs/throw.gif" width="840" alt="扔出去">
 
-**搬雪人** · 拖动雪人，它会变成包袱，放到哪里就在哪里重新长出来
-
-<img src="docs/bundle.gif" width="405" alt="搬雪人">
+<table>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="搬雪人"><br><b>搬雪人</b><br>拖动它，它会变成包袱，放到哪里就在哪里重新长出来</td>
+<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="雪花球"><br><b>雪花球</b><br>在设置里把雪景装进球里，双击雪花球再展开</td>
+</tr>
+</table>
 
 ## 它自己会做什么
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/code.gif" width="270" alt="写代码"><br><b>写代码</b><br>构建失败，赶紧收起来装作没事</td>
-<td align="center" width="33%"><img src="docs/sleep.gif" width="270" alt="睡一会儿"><br><b>睡一会儿</b><br>自带床、台灯和被子</td>
-<td align="center" width="33%"><img src="docs/music.gif" width="270" alt="听歌"><br><b>听歌</b><br>播放器放歌时戴上耳机跟着点头</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="写代码"><br><b>写代码</b><br>构建失败，赶紧收起来装作没事</td>
+<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="睡一会儿"><br><b>睡一会儿</b><br>自带床、台灯和被子</td>
+<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="听歌"><br><b>听歌</b><br>播放器放歌时戴上耳机跟着点头</td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/clock.gif" width="270" alt="早睡提醒"><br><b>早睡提醒</b><br>很晚了，把任务栏上的时间拔出来给你看</td>
-<td align="center" width="33%"><img src="docs/hat.gif" width="270" alt="从高处掉下来"><br><b>从高处掉下来</b><br>帽子滑下来套住半个身子</td>
-<td align="center" width="33%"><img src="docs/jump.gif" width="270" alt="跳一跳"><br><b>跳一跳</b><br>没什么理由</td>
+<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="早睡提醒"><br><b>早睡提醒</b><br>很晚了，把任务栏上的时间拔出来给你看</td>
+<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="从高处掉下来"><br><b>从高处掉下来</b><br>帽子滑下来套住半个身子</td>
+<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="散步"><br><b>散步</b><br>在桌面上走，也在窗口上面走</td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/wave.gif" width="270" alt="打招呼"><br><b>打招呼</b><br>挥挥手</td>
-<td align="center" width="33%"><img src="docs/snowman.gif" width="270" alt="堆雪人"><br><b>堆雪人</b><br>偶尔堆一个，还会下雪</td>
-<td align="center" width="33%"><img src="docs/globe.gif" width="270" alt="雪花球"><br><b>雪花球</b><br>把雪景装进球里，想看再展开</td>
+<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="堆雪人"><br><b>堆雪人</b><br>偶尔堆一个，还会下雪</td>
+<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="跳一跳"><br><b>跳一跳</b><br>没什么理由</td>
+<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="打招呼"><br><b>打招呼</b><br>挥挥手</td>
 </tr>
 </table>
 
@@ -148,7 +154,7 @@ This is an unofficial fan project, not made or endorsed by Anthropic. The charac
 
 <img src="docs/sled.gif" width="840" alt="滑雪橇">
 
-这些动作也可以在设置里点名让它做。有程序全屏时它会躲起来，退出全屏再出来。
+这些动作大多也可以在设置里点名让它做，还能让它去另一块屏幕。有程序全屏时它会躲起来，退出全屏再出来。
 
 ## 设置
 
