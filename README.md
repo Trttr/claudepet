@@ -1,181 +1,215 @@
 # claudepet
 
-[English](#claudepet) · [中文](#中文)
+[English](#claudepet) | [中文](#中文)
 
-A little pixel pet for your Windows desktop. It strolls around, climbs your windows, builds snowmen, writes code that doesn't compile, and takes naps.
+A pixel-art desktop pet for Windows. It walks on the desktop and on top of open windows, responds to the mouse, and performs a set of animations on its own.
 
-<img src="docs/climb.gif" width="840" alt="The pet climbs a window, walks along the top and gets a fright at the edge">
+<img src="docs/climb.gif" width="840" alt="The pet climbs a window and walks along its top edge">
 
-**[Download claudepet.zip](https://github.com/Trttr/claudepet/releases/latest)** · Windows 10 or 11 · nothing to install · never goes online
+## Requirements
 
-## Getting started
+Windows 10 or 11. No installation is needed.
 
-1. Download `claudepet.zip` and extract all of it.
-2. Double-click `claudepet.exe`. The pet drops in from the top of the screen. Keep `claudepet.exe` and `pet.svg` in the same folder.
-3. Windows may say "Windows protected your PC", because the program isn't digitally signed. Click **More info**, then **Run anyway**, or [build it yourself](#build-it-yourself).
+## Usage
 
-To close it, right-click the pet and choose **Quit**.
+1. Download `claudepet.zip` from the [latest release](https://github.com/Trttr/claudepet/releases/latest) and extract it.
+2. Run `claudepet.exe`. Keep `pet.svg` in the same folder.
+3. The program is not digitally signed, so Windows may show "Windows protected your PC". Select **More info**, then **Run anyway**, or [build it from source](#building).
 
-## Play with it
+To exit, right-click the pet and select **Quit**.
 
-<table>
-<tr>
-<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="Click"><br><b>Click</b><br>Hearts</td>
-<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="Rub its head"><br><b>Rub its head</b><br>No button needed. It leans into your hand</td>
-<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="Pick it up"><br><b>Pick it up</b><br>Hold it for a while and it gets puzzled</td>
-</tr>
-</table>
-
-**Throw it** · Works across screens too. If it tumbles, it lands dizzy
-
-<img src="docs/throw.gif" width="840" alt="Throw it">
+## Mouse interaction
 
 <table>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="Move the snowman"><br><b>Move the snowman</b><br>Drag it. It turns into a bundle and rebuilds where you put it down</td>
-<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="Snow globe"><br><b>Snow globe</b><br>Pack the snow scene up from the settings. Double-click the globe to unpack it</td>
+<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="Click"><br><b>Click</b><br>Shows hearts</td>
+<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="Stroke"><br><b>Stroke</b><br>Move the pointer back and forth over its head</td>
+<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="Drag"><br><b>Drag</b><br>Moves the pet; a question mark appears if held</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="Drag the snowman"><br><b>Drag the snowman</b><br>Moves the snow scene to another place</td>
+<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="Snow globe"><br><b>Snow globe</b><br>Packs the snow scene from the settings; double-click to unpack</td>
 </tr>
 </table>
 
-## What it does by itself
+**Throw**: release while dragging. The pet can be thrown to another monitor.
+
+<img src="docs/throw.gif" width="840" alt="Throw">
+
+## Automatic behaviour
 
 <table>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="Write code"><br><b>Write code</b><br>Build fails. Hide everything, act innocent</td>
-<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="Take a nap"><br><b>Take a nap</b><br>Bed, lamp and quilt included</td>
-<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="Listen along"><br><b>Listen along</b><br>Nods along while your music player is playing</td>
+<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="Walk"><br><b>Walk</b><br>On the desktop and on windows</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="Code"><br><b>Code</b><br>Types in a terminal until the build fails</td>
+<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="Sleep"><br><b>Sleep</b><br>Uses a bed and a lamp</td>
 </tr>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="Bedtime reminder"><br><b>Bedtime reminder</b><br>Late at night it pulls the clock out of the taskbar</td>
-<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="Fall from high up"><br><b>Fall from high up</b><br>The hat slips down over its body</td>
-<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="Stroll"><br><b>Stroll</b><br>On the desktop, or on top of your windows</td>
+<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="Listen to music"><br><b>Listen to music</b><br>Runs while a music player is playing</td>
+<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="Bedtime reminder"><br><b>Bedtime reminder</b><br>Shows the taskbar clock late at night</td>
+<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="Build a snowman"><br><b>Build a snowman</b><br>Occasional</td>
 </tr>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="Build a snowman"><br><b>Build a snowman</b><br>Now and then, with its own snowfall</td>
-<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="Jump"><br><b>Jump</b><br>For no particular reason</td>
-<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="Say hi"><br><b>Say hi</b><br>A small wave</td>
+<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="Fall"><br><b>Fall</b><br>The hat slips down after a fall from a height</td>
+<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="Jump"><br><b>Jump</b><br>Jumps in place</td>
+<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="Wave"><br><b>Wave</b><br>Raises a hand</td>
 </tr>
 </table>
 
-**Ride a sled** · Until it hits the edge of the screen
+**Sled**: slides until it reaches the edge of the screen.
 
-<img src="docs/sled.gif" width="840" alt="Ride a sled">
+<img src="docs/sled.gif" width="840" alt="Sled">
 
-You can also ask for most of these from the settings, or send it to your next screen. It hides while a program is full screen and comes back afterwards.
+Most of these can also be started from the settings. The pet is hidden while a program is in full screen.
 
 ## Settings
 
-Right-click the pet and choose **Settings**, or double-click its icon in the system tray. You can change its size, hat, headphone colour and habits. The menu and settings come in English and Chinese.
+Right-click the pet and select **Settings**, or double-click the tray icon. The interface is available in English and Chinese.
 
-<img src="docs/settings-en.png" width="840" alt="The three settings tabs: Actions, Looks and Habits">
+<img src="docs/settings-en.png" width="840" alt="Settings: Actions, Looks and Habits">
 
-## Build it yourself
+| Tab | Options |
+| --- | --- |
+| Actions | Start an animation; melt, pack or unpack the snow scene |
+| Looks | Size, hat, headphone colour |
+| Habits | Bedtime reminder and its hours, listening to music, staying in place |
 
-Run `build.cmd`. It uses the C# compiler that comes with Windows, so there is no SDK to install and there are no packages to download.
+Settings are saved in `settings.txt` next to the program.
 
-The code is in `src/`. `Pet.cs` holds the behaviours, `Art.cs` the drawing, and `Program.cs` the windows and the mouse.
+## Building
+
+Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4) and has no other dependencies.
+
+| File | Contents |
+| --- | --- |
+| `src/Pet.cs` | Behaviour and physics |
+| `src/Art.cs` | Drawing |
+| `src/Program.cs` | Windows and mouse input |
+| `src/Panel.cs` | Settings window |
 
 ## Privacy
 
-It never goes online. On your own computer it looks at where your windows are, so it can walk on them. It checks whether music is playing and how loud it is, so it can nod along. It takes a picture of the taskbar clock to show you. None of that is saved. The only file it writes is `settings.txt`, next to the program.
+The program does not connect to the network. It reads the following locally and does not store it:
 
-Listening along works with music players, not with music in a web browser.
+- window positions, to walk on windows
+- music playback state and volume, to follow the music
+- an image of the taskbar clock, for the bedtime reminder
+
+## Known limitations
+
+- Music played in a web browser is not detected.
 
 ## License
 
-Copyright © 2026 Trttr. The code is released under the [GNU General Public License v3.0](LICENSE). You can use, change and share it, but if you distribute a changed version, you must share its source under the same license.
+Copyright © 2026 Trttr. The code is licensed under the [GNU General Public License v3.0](LICENSE).
 
-This is an unofficial fan project, not made or endorsed by Anthropic. The character is based on Clawd, which belongs to Anthropic and is not covered by the license above.
+This is an unofficial project and is not affiliated with or endorsed by Anthropic. The character is based on Clawd, which belongs to Anthropic and is not covered by this license.
 
 ---
 
 # 中文
 
-[English](#claudepet) · [中文](#中文)
+[English](#claudepet) | [中文](#中文)
 
-一只住在 Windows 桌面上的像素小宠物。它会散步、爬窗口、堆雪人、写编译不过的代码，还会睡觉。
+Windows 像素风桌面宠物。可以在桌面和已打开的窗口上行走，响应鼠标操作，并会自动播放一系列动作。
 
-**爬窗口** · 在窗口上面走，走到边上会吓一跳
+<img src="docs/climb.gif" width="840" alt="爬上窗口并沿窗口顶部行走">
 
-<img src="docs/climb.gif" width="840" alt="爬窗口">
+## 系统要求
 
-**[下载 claudepet.zip](https://github.com/Trttr/claudepet/releases/latest)** · Windows 10 或 11 · 不用安装 · 不联网
+Windows 10 或 11，无需安装。
 
-## 开始使用
+## 使用方法
 
-1. 下载 `claudepet.zip`，整个解压出来。
-2. 双击 `claudepet.exe`，它会从屏幕上方掉下来。`claudepet.exe` 和 `pet.svg` 要放在同一个文件夹里。
-3. 如果弹出“Windows 已保护你的电脑”，是因为程序没有数字签名。点**更多信息**，再点**仍要运行**，或者[自己编译](#自己编译)。
+1. 从[最新版本](https://github.com/Trttr/claudepet/releases/latest)下载 `claudepet.zip` 并解压。
+2. 运行 `claudepet.exe`，`pet.svg` 需放在同一文件夹内。
+3. 程序没有数字签名，Windows 可能提示“Windows 已保护你的电脑”。选择**更多信息**，再选择**仍要运行**，或[自行编译](#编译)。
 
-想关掉它，右键点它，选**退出**。
+退出：右键点击宠物，选择**退出**。
 
-## 跟它玩
-
-<table>
-<tr>
-<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="点一下"><br><b>点一下</b><br>冒爱心</td>
-<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="摸摸头"><br><b>摸摸头</b><br>不用按键，来回蹭，它会往你手上靠</td>
-<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="拎起来"><br><b>拎起来</b><br>拎久了它会冒问号</td>
-</tr>
-</table>
-
-**扔出去** · 可以扔到另一块屏幕，翻了跟头落地会晕
-
-<img src="docs/throw.gif" width="840" alt="扔出去">
+## 鼠标操作
 
 <table>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="搬雪人"><br><b>搬雪人</b><br>拖动它，它会变成包袱，放到哪里就在哪里重新长出来</td>
-<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="雪花球"><br><b>雪花球</b><br>在设置里把雪景装进球里，双击雪花球再展开</td>
+<td align="center" valign="top" width="270"><img src="docs/click.gif" width="248" alt="点击"><br><b>点击</b><br>显示爱心</td>
+<td align="center" valign="top" width="270"><img src="docs/pet.gif" width="248" alt="抚摸"><br><b>抚摸</b><br>指针在头部来回移动</td>
+<td align="center" valign="top" width="270"><img src="docs/grab.gif" width="248" alt="拖动"><br><b>拖动</b><br>移动宠物，按住较久会显示问号</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/bundle.gif" width="248" alt="拖动雪人"><br><b>拖动雪人</b><br>将雪景移到其他位置</td>
+<td align="center" valign="top" width="270"><img src="docs/globe.gif" width="248" alt="雪花球"><br><b>雪花球</b><br>在设置中打包雪景，双击展开</td>
 </tr>
 </table>
 
-## 它自己会做什么
+**抛出**：拖动时松开鼠标，可以抛到另一块显示器。
+
+<img src="docs/throw.gif" width="840" alt="抛出">
+
+## 自动动作
 
 <table>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="写代码"><br><b>写代码</b><br>构建失败，赶紧收起来装作没事</td>
-<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="睡一会儿"><br><b>睡一会儿</b><br>自带床、台灯和被子</td>
-<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="听歌"><br><b>听歌</b><br>播放器放歌时戴上耳机跟着点头</td>
+<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="散步"><br><b>散步</b><br>在桌面和窗口上行走</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="写代码"><br><b>写代码</b><br>在终端中输入，直到构建失败</td>
+<td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="睡觉"><br><b>睡觉</b><br>使用床和台灯</td>
 </tr>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="早睡提醒"><br><b>早睡提醒</b><br>很晚了，把任务栏上的时间拔出来给你看</td>
-<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="从高处掉下来"><br><b>从高处掉下来</b><br>帽子滑下来套住半个身子</td>
-<td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="散步"><br><b>散步</b><br>在桌面上走，也在窗口上面走</td>
+<td align="center" valign="top" width="270"><img src="docs/music.gif" width="248" alt="听歌"><br><b>听歌</b><br>音乐播放器播放时触发</td>
+<td align="center" valign="top" width="270"><img src="docs/clock.gif" width="248" alt="早睡提醒"><br><b>早睡提醒</b><br>深夜展示任务栏时间</td>
+<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="堆雪人"><br><b>堆雪人</b><br>偶尔触发</td>
 </tr>
 <tr>
-<td align="center" valign="top" width="270"><img src="docs/snowman.gif" width="248" alt="堆雪人"><br><b>堆雪人</b><br>偶尔堆一个，还会下雪</td>
-<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="跳一跳"><br><b>跳一跳</b><br>没什么理由</td>
-<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="打招呼"><br><b>打招呼</b><br>挥挥手</td>
+<td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="掉落"><br><b>掉落</b><br>从高处落下后帽子滑落</td>
+<td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="跳跃"><br><b>跳跃</b><br>原地跳跃</td>
+<td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="打招呼"><br><b>打招呼</b><br>挥手</td>
 </tr>
 </table>
 
-**滑雪橇** · 一直滑到撞上屏幕边
+**滑雪橇**：滑行至屏幕边缘。
 
 <img src="docs/sled.gif" width="840" alt="滑雪橇">
 
-这些动作大多也可以在设置里点名让它做，还能让它去另一块屏幕。有程序全屏时它会躲起来，退出全屏再出来。
+以上动作大多可以在设置中手动触发。有程序全屏时，宠物会自动隐藏。
 
 ## 设置
 
-右键点它，选**设置**，或者双击托盘里的小图标。可以改大小、帽子、耳机颜色和习惯。菜单和设置有中文和英文。
+右键点击宠物，选择**设置**，或双击托盘图标。界面支持中文和英文。
 
-<img src="docs/settings-zh.png" width="840" alt="设置的三个页面：动作、外观、习惯">
+<img src="docs/settings-zh.png" width="840" alt="设置：动作、外观、习惯">
 
-## 自己编译
+| 页面 | 选项 |
+| --- | --- |
+| 动作 | 触发动作；融化、打包或展开雪景 |
+| 外观 | 大小、帽子、耳机颜色 |
+| 习惯 | 早睡提醒及时段、跟听音乐、不乱走 |
 
-运行 `build.cmd` 就行。它用的是 Windows 自带的 C# 编译器，不用装 SDK，也不用下载别的包。
+设置保存在程序同目录的 `settings.txt` 中。
 
-代码在 `src/` 里：`Pet.cs` 是行为，`Art.cs` 是画图，`Program.cs` 是窗口和鼠标。
+## 编译
+
+运行 `build.cmd`。使用 Windows 自带的 C# 编译器（.NET Framework 4），没有其他依赖。
+
+| 文件 | 内容 |
+| --- | --- |
+| `src/Pet.cs` | 行为和物理 |
+| `src/Art.cs` | 绘制 |
+| `src/Program.cs` | 窗口和鼠标输入 |
+| `src/Panel.cs` | 设置窗口 |
 
 ## 隐私
 
-程序不联网。它会在你的电脑上看窗口的位置，好在上面走路；看有没有在放歌、声音多大，好跟着点头；还会截下任务栏上的时间，好拿给你看。这些都不保存。它只写一个文件，就是程序旁边的 `settings.txt`。
+程序不联网。以下信息仅在本地读取，不保存：
 
-跟听音乐只认音乐播放器，浏览器里放的歌不算。
+- 窗口位置，用于在窗口上行走
+- 音乐播放状态和音量，用于跟随音乐
+- 任务栏时间的截图，用于早睡提醒
 
-## 协议
+## 已知限制
 
-版权所有 © 2026 Trttr。代码使用 [GNU GPL v3.0](LICENSE) 协议。可以随便用、改、分享，但如果你发布改过的版本，也要用同样的协议公开源码。
+- 无法识别浏览器中播放的音乐。
 
-这是非官方的同人作品，与 Anthropic 无关，也未获其认可。角色形象来自 Clawd，归 Anthropic 所有，不在上面的协议范围内。
+## 许可证
+
+版权所有 © 2026 Trttr。代码以 [GNU GPL v3.0](LICENSE) 许可证发布。
+
+本项目为非官方作品，与 Anthropic 无关，也未获其认可。角色形象基于 Clawd，归 Anthropic 所有，不在本许可证范围内。
