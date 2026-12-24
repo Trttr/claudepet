@@ -470,8 +470,23 @@ class Pet
             cliffs.Add(c);
         }
         if (On != null && On.Id < 0) { long id = On.Id; On = cliffs.Find(c => c.Id == id); }
+        if (Scene != null && !Building) { double x = Seen(Scene.X + SnowScene.ManX) - SnowScene.ManX; if (x != Scene.X) { Scene.X = x; Scene.Dirty = true; } }
+        if (Globe != null && !Globe.Held) Globe.X = Seen(Globe.X);
         Sense();
         if (Dragging && Y > Floor) Y = Floor;
+    }
+
+    // 屏幕拔掉或变小了：把留在外面的东西挪回最近的屏幕里
+    double Seen(double x)
+    {
+        double best = x, near = double.MaxValue;
+        foreach (var z in zones)
+        {
+            if (x >= z.L && x <= z.R) return x;
+            double at = Math.Max(z.L + 30, Math.Min(z.R - 30, x));
+            if (Math.Abs(at - x) < near) { near = Math.Abs(at - x); best = at; }
+        }
+        return best;
     }
 
     // 左边或右边紧挨着、并且中间真的连通的屏幕

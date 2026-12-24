@@ -12,8 +12,8 @@ Windows 10 or 11. No installation is needed.
 
 ## Usage
 
-1. Download `claudepet.zip` from the [latest release](https://github.com/Trttr/claudepet/releases/latest) and extract it.
-2. Run `claudepet.exe`. Keep `pet.svg` in the same folder.
+1. Download `claudepet.exe` from the [latest release](https://github.com/Trttr/claudepet/releases/latest). `claudepet.zip` contains the same program with a user guide.
+2. Run `claudepet.exe`.
 3. The program is not digitally signed, so Windows may show "Windows protected your PC". Select **More info**, then **Run anyway**, or [build it from source](#building).
 
 To exit, right-click the pet and select **Quit**.
@@ -72,9 +72,15 @@ Right-click the pet and select **Settings**, or double-click the tray icon. The 
 | --- | --- |
 | Actions | Start an animation; melt, pack or unpack the snow scene |
 | Looks | Size, hat, headphone colour |
-| Habits | Bedtime reminder and its hours, listening to music, staying in place |
+| Habits | Bedtime reminder and its hours, listening to music, staying in place, starting with Windows, checking for updates |
 
 Settings are saved in `settings.txt` next to the program.
+
+## Updates
+
+The program checks GitHub for a new release shortly after it starts and once a day. When one is available, a dot appears next to **Settings** in the menu, and it can be installed from the **Habits** tab. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
+
+Version 1.0 has no update feature and must be replaced by hand.
 
 ## Building
 
@@ -86,10 +92,11 @@ Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4
 | `src/Art.cs` | Drawing |
 | `src/Program.cs` | Windows and mouse input |
 | `src/Panel.cs` | Settings window |
+| `src/Updates.cs` | Update check and installation |
 
 ## Privacy
 
-The program does not connect to the network. It reads the following locally and does not store it:
+The only network access is to GitHub, to check for and download updates. No personal data is sent. The following is read locally and not stored:
 
 - window positions, to walk on windows
 - music playback state and volume, to follow the music
@@ -121,8 +128,8 @@ Windows 10 或 11，无需安装。
 
 ## 使用方法
 
-1. 从[最新版本](https://github.com/Trttr/claudepet/releases/latest)下载 `claudepet.zip` 并解压。
-2. 运行 `claudepet.exe`，`pet.svg` 需放在同一文件夹内。
+1. 从[最新版本](https://github.com/Trttr/claudepet/releases/latest)下载 `claudepet.exe`。`claudepet.zip` 内是同一个程序，另附说明书。
+2. 运行 `claudepet.exe`。
 3. 程序没有数字签名，Windows 可能提示“Windows 已保护你的电脑”。选择**更多信息**，再选择**仍要运行**，或[自行编译](#编译)。
 
 退出：右键点击宠物，选择**退出**。
@@ -181,9 +188,15 @@ Windows 10 或 11，无需安装。
 | --- | --- |
 | 动作 | 触发动作；融化、打包或展开雪景 |
 | 外观 | 大小、帽子、耳机颜色 |
-| 习惯 | 早睡提醒及时段、跟听音乐、不乱走 |
+| 习惯 | 早睡提醒及时段、跟听音乐、不乱走、开机启动、检查更新 |
 
 设置保存在程序同目录的 `settings.txt` 中。
+
+## 更新
+
+程序启动后不久会到 GitHub 检查新版本，之后每天检查一次。有新版本时，菜单中的**设置**旁会出现圆点，可在**习惯**页中安装。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
+
+1.0 版没有更新功能，需要手动替换。
 
 ## 编译
 
@@ -195,10 +208,11 @@ Windows 10 或 11，无需安装。
 | `src/Art.cs` | 绘制 |
 | `src/Program.cs` | 窗口和鼠标输入 |
 | `src/Panel.cs` | 设置窗口 |
+| `src/Updates.cs` | 检查和安装更新 |
 
 ## 隐私
 
-程序不联网。以下信息仅在本地读取，不保存：
+程序只在检查和下载更新时访问 GitHub，不发送个人信息。以下信息仅在本地读取，不保存：
 
 - 窗口位置，用于在窗口上行走
 - 音乐播放状态和音量，用于跟随音乐

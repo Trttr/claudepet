@@ -15,7 +15,9 @@ static class Words
         { "融化", "Melt" }, { "打包", "Pack" }, { "展开", "Unpack" },
         { "大小", "Size" }, { "迷你", "XS" }, { "小", "S" }, { "中", "M" }, { "大", "L" },
         { "帽子", "Hat" }, { "耳机颜色", "Headphones" }, { "自定义", "Custom" }, { "从", "From" }, { "到", "to" },
-        { "早睡提醒", "Bedtime reminder" }, { "跟听音乐", "Listen along" }, { "不乱走", "Stay put" } };
+        { "早睡提醒", "Bedtime reminder" }, { "跟听音乐", "Listen along" }, { "不乱走", "Stay put" },
+        { "开机启动", "Start with Windows" }, { "检查更新", "Check for updates" }, { "版本", "Version" }, { "立即检查", "Check now" }, { "检查中", "Checking" },
+        { "已是最新", "Up to date" }, { "更新到", "Update to" }, { "下载中", "Loading" }, { "没连上", "Try again" } };
 
     public static string T(string zh)
     {

@@ -10,7 +10,7 @@ using Tint = System.Windows.Media.Color;
 class Choices
 {
     public int Size = 2, Hat;
-    public bool Remind = true, Tune = true, Calm;
+    public bool Remind = true, Tune = true, Calm, Startup, Updates = true;
     public Tint Phones = Tint.FromRgb(0xF0, 0xDF, 0xC2);
     public int From = 23 * 60, To = 5 * 60;                   // 早睡提醒的时间段，从零点起多少分钟，可以跨过半夜
     public bool TwoScreens;
@@ -34,7 +34,7 @@ class Choices
     {
         Size = Math.Max(1, Math.Min(4, Settings.GetInt("size", Size)));
         Hat = Math.Max(-1, Math.Min(2, Settings.GetInt("hat", Hat)));
-        Remind = Settings.GetInt("remind", 1) != 0; Tune = Settings.GetInt("tune", 1) != 0; Calm = Settings.GetInt("calm", 0) != 0;
+        Remind = Settings.GetInt("remind", 1) != 0; Tune = Settings.GetInt("tune", 1) != 0; Calm = Settings.GetInt("calm", 0) != 0; Updates = Settings.GetInt("update", 1) != 0;
         From = Minutes("from", From); To = Minutes("to", To);
         if (From == To) { From = 23 * 60; To = 5 * 60; }
         Phones = Settings.GetColor("phones", Phones);
@@ -53,6 +53,7 @@ class Choices
             case "to": Settings.Set(name, To.ToString()); break;
             case "tune": Settings.Set(name, Tune ? "1" : "0"); break;
             case "calm": Settings.Set(name, Calm ? "1" : "0"); break;
+            case "update": Settings.Set(name, Updates ? "1" : "0"); break;
             case "phones": Settings.Set(name, Phones); break;
             case "lang": Settings.Set(name, Words.Lang); break;
         }
@@ -76,7 +77,7 @@ class PixelMenu : PixelWindow
     {
         this.at = at; this.settings = settings; this.relabel = relabel; this.quit = quit;
         ShowInTaskbar = false; Topmost = true;
-        Wide = 92; High = 66;
+        Wide = 102; High = 66;
     }
 
     public bool Unfolded { set { open = value; High = open ? 102 : 66; } }
@@ -103,6 +104,7 @@ class PixelMenu : PixelWindow
         g.Fill(Pix.Paper, 1, 1, Wide - 2, High - 2);
         int y = 3;
         Row(g, Gear, Words.T("设置"), ref y, () => { Shut(); settings(); });
+        if (Updates.Now == Updates.Is.Found) g.Block(Pix.Clay, Wide - 13, y - 13, 5, 5);      // 有新版本
         Row(g, Globe, Words.T("语言"), ref y, () => { Unfolded = !open; Place(); });
         g.Map(open ? Below : Right, Pix.Faint, Wide - 12, y - 12);
         if (open)
@@ -152,12 +154,13 @@ class PixelPanel : PixelWindow
     readonly Pet doll = new Pet(1);
     double hue, sat, val;
     string dirty;
-    public int Tab;
+    int tab;
+    public int Tab { get { return tab; } set { tab = value; High = tab == 2 ? 238 : 216; } }
 
     public PixelPanel(double dpi, Choices my, Sprite sprite) : base("claudepet " + Words.T("设置"), dpi)
     {
         this.my = my; this.sprite = sprite;
-        Wide = 250; High = 216;
+        Wide = 250; Tab = 0;
         doll.SetZones(new List<Zone> { new Zone { L = -500, R = 500, Top = -900, Floor = 0 } });
         doll.Update(1 / 60.0);
         FromColor(my.Phones);
@@ -199,6 +202,7 @@ class PixelPanel : PixelWindow
             g.Block(me ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
             g.Fill(me ? Pix.Clay : Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             g.Center(Words.T(tabs[i]), me ? Pix.White : Pix.Ink, r);
+            if (i == 2 && !me && Updates.Now == Updates.Is.Found) g.Block(Pix.Clay, r.Right - 9, r.Y + 4, 5, 5);
             Hot(r, () => Tab = n);
         }
         if (Tab == 0) Actions(g); else if (Tab == 1) Looks(g); else Habits(g);
@@ -305,11 +309,19 @@ class PixelPanel : PixelWindow
         Toggle(g, 50, "早睡提醒", my.Remind, () => { my.Remind = !my.Remind; Set("remind"); }, more);
         if (my.Remind)
         {
-            int x = Clock(g, 16, 73, "从", my.From, by => { my.From = Turn(my.From, by, my.To); Set("from"); });
-            Clock(g, x + 10, 73, "到", my.To, by => { my.To = Turn(my.To, by, my.From); Set("to"); });
+            int x = Clock(g, 16, 72, "从", my.From, by => { my.From = Turn(my.From, by, my.To); Set("from"); });
+            Clock(g, x + 10, 72, "到", my.To, by => { my.To = Turn(my.To, by, my.From); Set("to"); });
         }
-        Toggle(g, 80 + more, "跟听音乐", my.Tune, () => { my.Tune = !my.Tune; Set("tune"); });
-        Toggle(g, 110 + more, "不乱走", my.Calm, () => { my.Calm = !my.Calm; Set("calm"); });
+        Toggle(g, 78 + more, "跟听音乐", my.Tune, () => { my.Tune = !my.Tune; Set("tune"); });
+        Toggle(g, 106 + more, "不乱走", my.Calm, () => { my.Calm = !my.Calm; Set("calm"); });
+        Toggle(g, 134 + more, "开机启动", my.Startup, () => { my.Startup = !my.Startup; Set("startup"); });
+        int y = 162 + more;
+        Toggle(g, y, "检查更新", my.Updates, () => { my.Updates = !my.Updates; Set("update"); }, 22);
+        g.Text(Words.T("版本") + " " + Updates.Show(Updates.Mine), Pix.Faint, 16, y + 26);
+        var now = Updates.Now;
+        string say = now == Updates.Is.Found ? Words.T("更新到") + " " + Updates.Show(Updates.Next)
+            : Words.T(now == Updates.Is.Checking ? "检查中" : now == Updates.Is.Loading ? "下载中" : now == Updates.Is.Latest ? "已是最新" : now == Updates.Is.Failed ? "没连上" : "立即检查");
+        Button(g, say, Wide - 114, y + 23, 98, 19, now != Updates.Is.Checking && now != Updates.Is.Loading, () => my.Do("update"));
     }
 
     // 每点一下半小时，转一圈回来；跳过和另一头一样的时间
@@ -343,11 +355,11 @@ class PixelPanel : PixelWindow
 
     void Toggle(Pix g, int y, string name, bool on, Action click, int more = 0)
     {
-        var r = new Rectangle(8, y, Wide - 16, 26 + more);
+        var r = new Rectangle(8, y, Wide - 16, 24 + more);
         g.Block(Over(r) ? Pix.Clay : Pix.Edge, r.X, r.Y, r.Width, r.Height);
         g.Fill(Pix.White, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
-        g.Text(Words.T(name), Pix.Ink, r.X + 8, r.Y + 7);
-        int sx = r.Right - 32, sy = r.Y + 6;
+        g.Text(Words.T(name), Pix.Ink, r.X + 8, r.Y + 6);
+        int sx = r.Right - 32, sy = r.Y + 5;
         g.Block(Pix.Ink, sx, sy, 25, 13);
         g.Fill(on ? Pix.Clay : Pix.Edge, sx + 1, sy + 1, 23, 11);
         g.Block(Pix.Ink, on ? sx + 12 : sx, sy, 13, 13);

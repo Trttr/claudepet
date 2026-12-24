@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Xml;
@@ -32,11 +34,16 @@ class Sprite
     public List<Part> Feet = new List<Part>();
     public List<Part> Others = new List<Part>();
 
-    public static Sprite Load(string path)
+    public static Sprite Load(string path) { using (var f = File.OpenRead(path)) return Load(f); }
+
+    // 编译时 pet.svg 已经装进程序里了
+    public static Sprite Load() { using (var f = Assembly.GetExecutingAssembly().GetManifestResourceStream("pet.svg")) return Load(f); }
+
+    static Sprite Load(Stream svg)
     {
         var doc = new XmlDocument();
         doc.XmlResolver = null;
-        doc.Load(path);
+        doc.Load(svg);
         var s = new Sprite();
         var vb = doc.DocumentElement.GetAttribute("viewBox").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
         if (vb.Length != 4) throw new Exception("pet.svg 缺少 viewBox");

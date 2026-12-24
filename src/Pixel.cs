@@ -36,9 +36,30 @@ class Pix
     // 四个角缺一格的方块
     public void Block(Color c, int x, int y, int w, int h) { Fill(c, x + 1, y, w - 2, h); Fill(c, x, y + 1, w, h - 2); }
 
-    public int Wide(string s) { return (int)Math.Ceiling(G.MeasureString(s, font, 1000, StringFormat.GenericTypographic).Width); }
+    // 中文用系统的点阵字，英文和数字用自己画的
+    public int Wide(string s) { return Write(s, Color.Empty, 0, 0) - 1; }
 
-    public void Text(string s, Color c, int x, int y) { using (var b = new SolidBrush(c)) G.DrawString(s, font, b, x, y, StringFormat.GenericTypographic); }
+    public void Text(string s, Color c, int x, int y) { Write(s, c, x, y); }
+
+    int Write(string s, Color c, int x, int y)
+    {
+        for (int i = 0; i < s.Length; )
+        {
+            var g = Letters.Of(s[i]);
+            if (g != null)
+            {
+                if (c != Color.Empty) { Map(g, c, x, y + 2); Map(g, c, x + 1, y + 2); }
+                x += Letters.Step(g); i++;
+                continue;
+            }
+            int from = i;
+            while (i < s.Length && Letters.Of(s[i]) == null) i++;
+            string part = s.Substring(from, i - from);
+            if (c != Color.Empty) using (var b = new SolidBrush(c)) G.DrawString(part, font, b, x, y, StringFormat.GenericTypographic);
+            x += (int)Math.Ceiling(G.MeasureString(part, font, 1000, StringFormat.GenericTypographic).Width) + (i < s.Length ? 2 : 1);
+        }
+        return x;
+    }
 
     public void Center(string s, Color c, Rectangle r) { Text(s, c, r.X + (r.Width - Wide(s) + 1) / 2, r.Y + (r.Height - 12) / 2); }
 

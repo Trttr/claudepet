@@ -41,7 +41,7 @@ static class Clock
                     if (!i.ClassName.StartsWith("SystemTray") && !i.ClassName.Contains("Clock")) continue;
                     if (!Regex.IsMatch(i.Name, @"\d{1,2}[:.]\d{2}")) continue;
                     var r = i.BoundingRectangle;
-                    if (r.Width > 0 && r.Height > 0) at = r;
+                    if (r.Width > 0 && r.Height > 0 && Inside(r, bar)) at = r;
                 }
             }
             catch (Exception) { }                             // 任务栏正在重启之类，下次再找
@@ -51,9 +51,25 @@ static class Clock
                 IntPtr tray = FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
                 if (tray != IntPtr.Zero && Native.GetWindowRect(tray, out t) && t.R > t.L) at = new Rect(t.R - 90, t.T, 80, t.B - t.T);
             }
-            if (!at.IsEmpty) found.Add(at);
+            if (!at.IsEmpty && AtBottom(bar)) found.Add(at);
         }
         return found;
+    }
+
+    // 几块屏幕缩放比例不同时，系统报的位置可能对不上，对不上就不用
+    static bool Inside(Rect r, IntPtr bar)
+    {
+        Native.RECT b;
+        return Native.GetWindowRect(bar, out b) && r.Left >= b.L - 2 && r.Right <= b.R + 2 && r.Top >= b.T - 2 && r.Bottom <= b.B + 2;
+    }
+
+    // 任务栏放在左右或上面时，时间不在它脚边，够不着
+    static bool AtBottom(IntPtr bar)
+    {
+        Native.RECT b;
+        if (!Native.GetWindowRect(bar, out b)) return false;
+        var s = System.Windows.Forms.Screen.FromHandle(bar).Bounds;
+        return b.R - b.L > b.B - b.T && b.T > (s.Top + s.Bottom) / 2;
     }
 
     // 只截时间那一小块，裁掉日期和四周的空白。只留在内存里，不存盘。截不到就返回 null

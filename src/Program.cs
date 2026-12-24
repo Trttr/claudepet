@@ -143,17 +143,22 @@ class Program
     double U { get { return px / Art.Cell; } }        // 1 个 svg 单位 = 多少物理像素
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         bool first;
         using (var mutex = new Mutex(true, "claudepet-single-instance", out first))
         {
-            if (!first) return;
+            if (!first)
+            {
+                if (Array.IndexOf(args, "--updated") < 0) return;
+                try { if (!mutex.WaitOne(15000)) return; }    // 刚更新完，等旧的那个退出
+                catch (AbandonedMutexException) { }
+            }
             try
             {
                 WF.Application.EnableVisualStyles();
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var p = new Program(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pet.svg"));
+                var p = new Program();
                 p.Start();
                 app.Run();
                 p.tray.Dispose();
@@ -162,7 +167,7 @@ class Program
         }
     }
 
-    Program(string svg) { sprite = Sprite.Load(svg); }
+    Program() { sprite = Sprite.Load(); }
 
     void Start()
     {
@@ -190,6 +195,7 @@ class Program
         UpdateBounds();
 
         BuildTray();
+        WatchUpdates();
         petWin.MouseLeftButtonDown += OnDown;
         petWin.MouseLeftButtonUp += (s, e) => Release();
         petWin.LostMouseCapture += (s, e) => Release();
@@ -218,6 +224,18 @@ class Program
         timer.Interval = TimeSpan.FromMilliseconds(10);     // 系统计时精度约 15.6 毫秒，写 16 只有 39 帧，写 10 能到 60 多
         timer.Tick += (s, e) => Tick();
         timer.Start();
+    }
+
+    void WatchUpdates()
+    {
+        Action<Action> here = a => petWin.Dispatcher.BeginInvoke(a);
+        Updates.Changed = () => here(() => { if (panel != null) panel.Redraw(); });
+        Updates.Restart = () => here(() => { tray.Visible = false; Application.Current.Shutdown(); });
+        Updates.Tidy();
+        Startup.Follow();
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每天一次
+        t.Tick += (s, e) => { t.Interval = TimeSpan.FromDays(1); if (my.Updates && Updates.Now != Updates.Is.Found) Updates.Check(); };
+        t.Start();
     }
 
     // 时间栏的位置：在后台找，找到再交给桌宠
@@ -314,6 +332,7 @@ class Program
             zones.Add(new Zone { L = a.Left / U, R = a.Right / U, Top = a.Top / U, Floor = a.Bottom / U });
         }
         pet.SetZones(zones);
+        my.TwoScreens = zones.Count > 1;
     }
 
     // 前台窗口铺满桌宠所在的屏幕（游戏、全屏视频）时先躲起来
@@ -432,13 +451,14 @@ class Program
     void LoadChoices()
     {
         my.Load();
-        my.TwoScreens = WF.Screen.AllScreens.Length > 1;
+        my.Startup = Startup.On;
         my.Can = what => what == "pack" ? pet.CanPack : what == "unpack" ? pet.CanUnpack : what == "melt" ? pet.Building || pet.Scene != null : true;
         my.Do = what =>
         {
             if (what == "pack") pet.Pack();
             else if (what == "unpack") pet.Unpack();
             else if (what == "melt") { if (pet.Building) pet.Interrupt(); else if (pet.Scene != null) pet.Scene.StartMelt(); }
+            else if (what == "update") { if (Updates.Now == Updates.Is.Found) Updates.Install(); else Updates.Check(); }
             else pet.Do(what);
         };
         my.Changed = Apply;
@@ -456,6 +476,7 @@ class Program
             case "tune": ear.On = my.Tune; break;
             case "calm": pet.Calm = my.Calm; pet.Interrupt(); break;
             case "phones": Art.PaintPhones(my.Phones); break;
+            case "startup": Startup.On = my.Startup; my.Startup = Startup.On; break;
         }
     }
 
@@ -483,6 +504,7 @@ class Program
     void ShowPanel()
     {
         if (panel != null) { panel.Activate(); return; }
+        my.Startup = Startup.On;                              // 可能在任务管理器里改过
         panel = new PixelPanel(dpi, my, sprite);
         panel.Closed += (s, e) => panel = null;
         panel.Open();
