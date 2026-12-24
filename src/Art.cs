@@ -1,0 +1,1068 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+// 真像素绘制：先画到低分辨率画布（2 个 svg 单位 = 1 个像素），再整数倍放大。
+// 所有位置都用 Q() 对齐到像素格；每样东西只用 2~3 个平涂色阶。
+static class Art
+{
+    public const double Cell = 2;
+
+    static readonly Dictionary<char, Brush> Pal = new Dictionary<char, Brush> {
+        { 'K', B("#3A4048") }, { 'k', B("#565E68") }, { 'J', B("#262A31") },
+        { 'O', B("#F2923C") }, { 'o', B("#C4601A") }, { 'b', B("#7A5236") },
+        { 'G', B("#A9B5C9") }, { 'E', B("#74829B") },
+        { 'p', B("#F6F8FF") }, { 's', B("#BCCBE6") },
+        { 'e', B("#E6F3FD") }, { 'f', B("#C6E0F4") }, { 'h', B("#F0607F") }, { 'z', B("#559CE4") }, { 'y', B("#F2B632") } };
+    static readonly Brush[][] Cloth = {                       // 0 最亮 1 亮 2 主色 3 暗
+        new[] { B("#A6CDF6"), B("#559CE4"), B("#2C66AE"), B("#154082") },
+        new[] { B("#FBBDC1"), B("#F07F88"), B("#CF4058"), B("#932A42") },
+        new[] { B("#B4EAD3"), B("#74D0AC"), B("#35997C"), B("#216556") } };
+    static readonly Brush White = B("#FFFFFF"),
+        FlakeBlue = B("#B4CDF2"), Water = B("#9CC6F0"), HatShadow = B("#50401028");
+
+    // 桌宠的毛线帽：三个独立部件，各自位移
+    static readonly string[] HatPom = { ".0001.", "000011", "000011", "000112", ".1112." };
+    static readonly string[] HatDome = {
+        "....22222222....",
+        "..112222222233..",
+        ".11222322232233.",
+        ".12222222222233.",
+        ".12322232223233." };
+    static readonly string[] HatCuff = {
+        "112112112112112112",
+        "112112112112112112",
+        "333333333333333333" };
+    static readonly string[][] Hats = {
+        new[] { "...pps....", "..122223..", ".12222223.", ".12222223.", "pppppppppp" },
+        new[] { "..kkKKKJ..", "..kkKKKJ..", "..kkKKKJ..", "..112223..", "kkkKKKKKJJ" },
+        new[] { "..GGGGEE..", "..GGGGEE..", ".GGGGGGEE.", ".GGGGGGEE.", "GGGGGGGGEE" } };
+    static readonly string[] EyesMap = { "K..K", "K..K" };
+    static readonly string[] NoseMap = { "OOOo" };
+    static readonly string[] ButtonsMap = { "K", ".", ".", "K" };
+    // 雪人：矮墩墩的两层身子加一个方脑袋，a 最亮 d 最暗
+    static readonly string[] BodyMap = {
+        "....aaaaaabbcc....",
+        "...aaaaaaabbccc...",
+        "...aaaaaaabbccc...",
+        "...aaaaaabbbccc...",
+        "...bbbbbbbcccdd...",
+        "..aaaaaaaabbbccc..",
+        ".aaaaaaaaabbbcccc.",
+        ".aaaaaaaaabbbcccc.",
+        ".aaaaaaaabbbbcccc.",
+        ".bbbbbbbbbcccccdd.",
+        "aaaaaaaaabbbbbcccc",
+        "aaaaaaaabbbbbccccc",
+        "bbbbbbbbbbccccccdd" };
+    static readonly string[] HeadMap = {
+        "..aaaaabb.",
+        ".aaaaaabbc",
+        "aaaaaaabbc",
+        "aaaaaaabbc",
+        "aaaaaaabbc",
+        "aaaaaabbcc",
+        "aaaaabbbcc",
+        ".bbbbbccc." };
+    static readonly Brush[] Tone = { B("#E6F3FD"), B("#C6E0F4"), B("#9FC4E4"), B("#789FCB") };
+    static readonly string[] TwigMap = { "b.b....", ".bb....", "...b...", "....bb.", "......b" };
+    static readonly string[] ScarfMap = { "122222222223", "233333333333", ".......122..", ".......122..", ".......2.3.." };
+    static readonly string[][] ZMaps = {                      // 越飘越大
+        new[] { "zzzz", "..z.", ".z..", "zzzz" },
+        new[] { "zzzzz", "...z.", "..z..", ".z...", "zzzzz" } };
+    static readonly string[] StarMap = { ".y.", "yyy", ".y." };
+    static readonly string[] AskMap = { ".yyy.", "yy.yy", "...yy", "..yy.", "..y..", ".....", "..y.." };
+    static readonly Brush AskEdge = B("#5A3A12");
+    // 耳机：深色头梁，两边各一个描边的圆盘耳罩。0 高光 1 主色 2 暗 3 头梁和描边 4 头梁亮边。第二张是不戴帽子时用的
+    static readonly string[] PhonesMap = {
+        "........3344443333........",
+        "......33333333333333......",
+        ".....333..........333.....",
+        "....333............333....",
+        "...3333............3333...",
+        ".3333................3333.",
+        "300113..............300113",
+        "301113..............301113",
+        "311113..............311113",
+        "311123..............311123",
+        "311223..............311223",
+        ".3333................3333." };
+    static readonly string[] BarePhonesMap = {
+        "........3444433333........",
+        "......33333333333333......",
+        ".333333333333333333333333.",
+        "300113..............300113",
+        "301113..............301113",
+        "311113..............311113",
+        "311123..............311123",
+        "311223..............311223",
+        ".3333................3333." };
+    static Brush[] Shell = { B("#FFFFFF"), B("#F0DFC2"), B("#CDB491"), B("#2E3242"), B("#666E90") };
+    static readonly string[][] NoteMaps = {
+        new[] { "..z..", "..zz.", "..z.z", ".zz..", "zzz..", ".z..." },
+        new[] { ".yyyyy", ".y...y", ".y...y", "yy..yy", "yy..yy" } };
+    static readonly string[] HeartMap = { "h.h", "hhh", ".h." };
+
+    static Brush B(string hex)
+    {
+        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b;
+    }
+
+    public static double Q(double v) { return Math.Floor(v / Cell + .5) * Cell; }
+
+    // 画到低分辨率画布；(ox, oy) 是原点在画布里的位置（svg 单位）
+    public static void Render(RenderTargetBitmap target, double ox, double oy, Action<DrawingContext> paint)
+    {
+        var v = new DrawingVisual();
+        RenderOptions.SetEdgeMode(v, EdgeMode.Aliased);
+        using (var dc = v.RenderOpen())
+        {
+            dc.PushTransform(new ScaleTransform(1 / Cell, 1 / Cell));
+            dc.PushTransform(new TranslateTransform(ox, oy));
+            paint(dc);
+        }
+        target.Clear();
+        target.Render(v);
+    }
+
+    // 翻跟头：绕 (cx, cy) 逐像素旋转。每格只取原图的一个像素，不混色，边缘保持硬边
+    public static BitmapSource Rotate(BitmapSource src, int degrees, double cx, double cy)
+    {
+        if (degrees == 0) return src;
+        int w = src.PixelWidth, h = src.PixelHeight;
+        int[] a = new int[w * h], b = new int[w * h];
+        src.CopyPixels(a, w * 4, 0);
+        double t = degrees * Math.PI / 180, cos = Math.Cos(t), sin = Math.Sin(t);
+        int n = degrees % 90 == 0 ? 1 : 4;                    // 斜着转：先把轮廓补圆滑放大四倍再取样，边上不缺口不冒刺，颜色一个不多
+        if (n > 1) a = Double(Double(a, w, h), w * 2, h * 2);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                double dx = x + .5 - cx, dy = y + .5 - cy;
+                int sx = (int)Math.Floor((cx + dx * cos + dy * sin) * n), sy = (int)Math.Floor((cy - dx * sin + dy * cos) * n);
+                if (sx >= 0 && sx < w * n && sy >= 0 && sy < h * n) b[y * w + x] = a[sy * w * n + sx];
+            }
+        return BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, b, w * 4);
+    }
+
+    // 放大两倍，斜边按邻居补角（Scale2x），只用原有的颜色
+    static int[] Double(int[] a, int w, int h)
+    {
+        var b = new int[w * h * 4];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x, c = a[i], up = y > 0 ? a[i - w] : 0, dn = y < h - 1 ? a[i + w] : 0, lf = x > 0 ? a[i - 1] : 0, rt = x < w - 1 ? a[i + 1] : 0;
+                int o = y * 4 * w + x * 2, q = o + w * 2;
+                bool mix = up != dn && lf != rt;
+                b[o] = mix && lf == up ? lf : c; b[o + 1] = mix && up == rt ? rt : c;
+                b[q] = mix && lf == dn ? lf : c; b[q + 1] = mix && dn == rt ? rt : c;
+            }
+        return b;
+    }
+
+    // 逐像素放大 n 倍，每个像素都是硬边方块
+    public static BitmapSource Enlarge(BitmapSource src, int n, double dpi)
+    {
+        int w = src.PixelWidth, h = src.PixelHeight, W = w * n;
+        var a = new int[w * h];
+        var b = new int[W * h * n];
+        src.CopyPixels(a, w * 4, 0);
+        for (int y = 0; y < h; y++)
+        {
+            int row = y * n * W;
+            for (int x = 0; x < w; x++)
+            {
+                int c = a[y * w + x];
+                if (c != 0) for (int i = 0; i < n; i++) b[row + x * n + i] = c;
+            }
+            for (int j = 1; j < n; j++) Array.Copy(b, row, b, row + j * W, W);
+        }
+        var r = BitmapSource.Create(W, h * n, dpi, dpi, PixelFormats.Pbgra32, null, b, W * 4);
+        r.Freeze();
+        return r;
+    }
+
+    static void Map(DrawingContext dc, string[] m, double cx, double cy, int cloth, bool flip)
+    {
+        int w = m[0].Length;
+        double x0 = Q(cx - w * Cell / 2), y0 = Q(cy - m.Length * Cell / 2);
+        for (int r = 0; r < m.Length; r++)
+            for (int c = 0; c < w; c++)
+            {
+                char ch = m[r][flip ? w - 1 - c : c];
+                if (ch == '.') continue;
+                Brush b = ch <= '3' ? Cloth[cloth][ch - '0'] : Pal[ch];
+                dc.DrawRectangle(b, null, new Rect(x0 + c * Cell, y0 + r * Cell, Cell, Cell));
+            }
+    }
+
+    static string[] MapOf(Item it, SnowScene s)
+    {
+        switch (it)
+        {
+            case Item.Eyes: return EyesMap;
+            case Item.Nose: return NoseMap;
+            case Item.Buttons: return ButtonsMap;
+            case Item.Scarf: return ScarfMap;
+            case Item.Hat: return Hats[s.HatKind];
+            default: return TwigMap;
+        }
+    }
+
+    // ---------- 桌宠：部件来自 pet.svg，只做整像素位移 ----------
+    public static void DrawPet(DrawingContext dc, Sprite s, Pet p)
+    {
+        foreach (var b in p.Bits) if (b.Sled) DrawSled(dc, b.X, b.Y, p.SledDir, (int)(b.Age * 12) % 4);    // 撞飞的雪橇，从身后飞过
+        if (p.Stars) Stars(dc, p, false);
+        if (p.InBed) DrawBed(dc, s, p); else DrawFigure(dc, s, p);
+        if (p.Lap > 0) DrawKeys(dc, p);
+        if (p.Stars) Stars(dc, p, true);
+        foreach (var b in p.Bits)
+            if (b.Sled) continue;
+            else if (b.Sweat)
+            {
+                dc.DrawRectangle(Pal['z'], null, new Rect(Q(b.X), Q(b.Y), Cell, Cell * 2));
+                dc.DrawRectangle(Water, null, new Rect(Q(b.X), Q(b.Y) - Cell, Cell, Cell));
+            }
+            else if (b.Note) Map(dc, NoteMaps[b.Kind], b.X + Math.Sin(b.Age * 5) * 3, b.Y, 0, false);
+            else if (b.Dust) dc.DrawRectangle(b.White ? White : FlakeBlue, null, new Rect(Q(b.X), Q(b.Y), Cell, Cell));
+            else Map(dc, !b.Z ? HeartMap : ZMaps[b.Age < 2 ? 0 : 1], b.X, b.Y, 0, false);
+        if (p.Phones > 0 && p.Phones < 1) DrawPutOn(dc, p);
+        if (p.Puzzled) DrawAsk(dc, p.Grabbed - 2);
+    }
+
+    // 换耳罩颜色：亮面和暗面由主色推出来
+    public static void PaintPhones(Color c)
+    {
+        Shell[0] = Mix(c, Colors.White, .7); Shell[1] = Mix(c, c, 0); Shell[2] = Mix(c, Color.FromRgb(40, 24, 48), .28);
+    }
+
+    static Brush Mix(Color a, Color b, double k)
+    {
+        var s = new SolidColorBrush(Color.FromRgb((byte)(a.R + (b.R - a.R) * k), (byte)(a.G + (b.G - a.G) * k), (byte)(a.B + (b.B - a.B) * k)));
+        s.Freeze();
+        return s;
+    }
+
+    // brim 是帽檐下沿（不戴帽子时是头顶往下 4）。耳罩挂在眼睛两边
+    static void DrawPhones(DrawingContext dc, Pet p, double cx, double brim)
+    {
+        var m = p.Hat >= 0 ? PhonesMap : BarePhonesMap;
+        double x0 = Q(cx) - 13 * Cell, y0 = Q(brim) - (p.Hat >= 0 ? 9 : 5) * Cell;
+        for (int r = 0; r < m.Length; r++)
+            for (int c = 0; c < 26; c++)
+                if (m[r][c] != '.') dc.DrawRectangle(Shell[m[r][c] - '0'], null, new Rect(x0 + c * Cell, y0 + r * Cell, Cell, Cell));
+    }
+
+    // 从手边举到头顶，再往下扣到头上
+    static void DrawPutOn(DrawingContext dc, Pet p)
+    {
+        double a = Math.Min(1, p.Phones * 2), b = Math.Max(0, p.Phones * 2 - 1);
+        double head = -28;
+        double x = Q(p.PhonesSide * 28 * (1 - a)), y = Q((-22) * (1 - a) + (head - 22) * a + 22 * b * b);
+        DrawPhones(dc, p, x, y);
+    }
+
+    // ---------- 写代码 ----------
+    static readonly Brush[] Ink = { B("#1D2330"), B("#6FB7F0"), B("#F2A65A"), B("#8FD694"), B("#D9DEE8"), B("#C08BE8"), B("#D23B45"), B("#FFF3EC"), B("#D97757"), B("#4A5468") };     // 0 底色 1~5 代码 6 失败的红 7 字 8 提示符 9 边框
+    static readonly int[][] CodeLines = {                     // 缩进，然后是（长度，颜色）一段一段
+        new[] { 0, 4, 5, 6, 1, 3, 4 }, new[] { 2, 3, 5, 5, 4, 4, 2 }, new[] { 2, 6, 1, 8, 3 }, new[] { 4, 5, 4, 3, 2 },
+        new[] { 4, 3, 5, 7, 1, 2, 4 }, new[] { 2, 9, 4 }, new[] { 2, 5, 5, 4, 2 }, new[] { 0, 3, 4 }, new[] { 0, 4, 5, 8, 1 },
+        new[] { 2, 4, 1, 3, 4, 5, 3 }, new[] { 4, 6, 5, 3, 2 }, new[] { 4, 7, 4, 5, 3 }, new[] { 2, 3, 5 } };
+    static readonly string[] BuildMap = {                     // > build
+        "#......#.......#.#...#", ".#.....#.........#...#", "..#....###.#.#.#.#.###", ".#.....#.#.#.#.#.#.#.#", "#......###.###.#.#.###" };
+    static readonly int[] BuildEnds = { 5, 11, 15, 17, 19, 22 };      // 敲到第几个字母时露出多少格
+    static readonly string[] FailedMap = {
+        "#...#..### ### # #   ### ## ", ".#.#...#   # # # #   #   # #", "..#....##  ### # #   ##  # #", ".#.#...#   # # # #   #   # #", "#...#..#   # # # ### ### ## " };
+
+    static void Box(DrawingContext dc, Brush b, double x, double y, double w, double h) { dc.DrawRectangle(b, null, new Rect(x * Cell, y * Cell, w * Cell, h * Cell)); }
+
+    static void Glyphs(DrawingContext dc, string[] m, double x, double y, int from, int to, Brush b)
+    {
+        for (int r = 0; r < m.Length; r++)
+            for (int c = from; c < to; c++) if (m[r][c] == '#') Box(dc, b, x + c, y + r, 1, 1);
+    }
+
+    // 面前的小键盘。没放好的时候是一小条，在手边和面前之间沿弧线飞
+    static void DrawKeys(DrawingContext dc, Pet p)
+    {
+        double k = p.Lap, half = Math.Round(9 * (.3 + .7 * Math.Min(1, k * 1.3)));
+        double x = Math.Round(p.BedSide * 14 * (1 - k)), y = Math.Round(-11 * (1 - k) - Math.Sin(Math.PI * k) * 3);
+        Box(dc, Pal['p'], x - half, y - 3, half * 2, 2); Box(dc, Pal['s'], x - half, y - 1, half * 2, 1);
+        for (double i = -half + 1; i < half - 1; i += 2) Box(dc, Pal['E'], x + i, y - 2, 1, 1);
+        if (p.LapOpen <= 0) return;
+        if (p.Stow <= 0) { DrawTerminal(dc, p); return; }
+        double size = 1 - .85 * p.Stow, top = p.Hat >= 0 ? -35 : p.Phones > 0 ? -29 : -26;     // 窗口从头顶缩回手里
+        Render(prop, 80, (20 - top) * Cell, d => DrawTerminal(d, p));
+        double mx = Math.Round(p.BedSide * 14 * p.Stow) * Cell, my = Math.Round(top + (-14 - top) * p.Stow * p.Stow) * Cell;
+        dc.DrawImage(Stretch(prop, size, size, 40, 20), new Rect(mx - 80, my - 40, 160, 80));
+    }
+
+    // 头顶的终端窗口：从一条线展开，关掉时又压成一条线
+    static void DrawTerminal(DrawingContext dc, Pet p)
+    {
+        const int w = 34, h = 11;
+        bool bad = p.LapShow == 2, flip = bad && p.LapTime < .5 && (int)(p.LapTime * 10) % 2 == 1;
+        double tall = Math.Max(1, Math.Round(h * p.LapOpen)), top = p.Hat >= 0 ? -29 : p.Phones > 0 ? -23 : -20;
+        double shake = bad && p.LapTime < .4 ? (int)(p.LapTime * 16) % 2 * 2 - 1 : 0;
+        dc.PushTransform(new TranslateTransform((-w / 2 + shake) * Cell, (top - h / 2 - 1 - Math.Floor(tall / 2)) * Cell));
+        Box(dc, bad ? Pal['J'] : Ink[9], 0, 0, w, tall);
+        if (tall > 2) Box(dc, Ink[bad ? flip ? 7 : 6 : 0], 1, 1, w - 2, tall - 2);
+        if (tall >= h)
+        {
+            if (bad) Glyphs(dc, FailedMap, 3, 3, 0, 28, Ink[flip ? 6 : 7]);
+            else if (p.LapShow == 1)
+            {
+                int n = (int)p.LapText, end = BuildEnds[Math.Min(5, n)];
+                Glyphs(dc, BuildMap, 3, 3, 0, 3, Ink[8]); Glyphs(dc, BuildMap, 3, 3, 3, end, Ink[7]);
+                if (n < 6) Box(dc, Ink[4], 3 + end + 1, 3, n < 5 ? 3 : 2, 5);
+                else for (int i = 0; i < (int)(p.LapTime / .22) % 4; i++) Box(dc, Ink[4], 26 + i * 2, 7, 1, 1);      // 跑着：一个点一个点冒
+            }
+            else DrawCode(dc, p);
+        }
+        dc.Pop();
+    }
+
+    static void DrawCode(DrawingContext dc, Pet p)
+    {
+        int line = 0;
+        double text = Math.Floor(p.LapText);
+        while (text > Length(line)) text -= Length(line++) + 1;
+        int first = Math.Max(0, line - 3);
+        for (int i = first; i <= line; i++)
+        {
+            var m = CodeLines[i % CodeLines.Length];
+            double y = 2 + (i - first) * 2, x = 3 + m[0], room = i < line ? 99 : Math.Max(0, text);
+            for (int n = 1; n < m.Length && room > 0; n += 2)
+            {
+                double len = Math.Min(room, m[n]);
+                Box(dc, Ink[m[n + 1]], x, y, len, 1);
+                room -= m[n]; x += len + (room > 0 ? 1 : 0);
+            }
+            if (i == line && p.LapTime % .6 < .4) Box(dc, Ink[7], x, y, 1, 1);         // 光标
+        }
+    }
+
+    static int Length(int line)
+    {
+        int sum = 0;
+        var m = CodeLines[line % CodeLines.Length];
+        for (int n = 1; n < m.Length; n += 2) sum += m[n];
+        return sum;
+    }
+
+    // 头顶的问号：蹦出来，然后轻轻上下浮。描一圈深边，什么背景上都看得清
+    static void DrawAsk(DrawingContext dc, double t)
+    {
+        double y = -74 + (t < .08 ? 8 : t < .16 ? 2 : t < .26 ? -4 : t % 1 < .5 ? 0 : -Cell);
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < AskMap.Length; r++)
+                for (int c = 0; c < AskMap[r].Length; c++)
+                {
+                    if (AskMap[r][c] == '.') continue;
+                    double x = (c - 2) * Cell, yy = y + r * Cell;
+                    if (pass == 0) dc.DrawRectangle(AskEdge, null, new Rect(x - Cell, yy - Cell, Cell * 3, Cell * 3));
+                    else dc.DrawRectangle(Pal['y'], null, new Rect(x, yy, Cell, Cell));
+                }
+    }
+
+    // ---------- 从任务栏上拔下来的时间 ----------
+    static readonly string[][] Digits = {
+        new[] { ".##.", "#..#", "#..#", "#..#", "#..#", ".##." }, new[] { "..#.", ".##.", "..#.", "..#.", "..#.", ".###" },
+        new[] { ".##.", "#..#", "...#", "..#.", ".#..", "####" }, new[] { "###.", "...#", ".##.", "...#", "...#", "###." },
+        new[] { "#..#", "#..#", "####", "...#", "...#", "...#" }, new[] { "####", "#...", "###.", "...#", "...#", "###." },
+        new[] { ".##.", "#...", "###.", "#..#", "#..#", ".##." }, new[] { "####", "...#", "..#.", "..#.", ".#..", ".#.." },
+        new[] { ".##.", "#..#", ".##.", "#..#", "#..#", ".##." }, new[] { ".##.", "#..#", "#..#", ".###", "...#", ".##." } };
+
+    // 截不到图时，自己画一张一样大小的时间
+    public static BitmapSource FakeClock(DateTime now)
+    {
+        const int w = 26, h = 10;
+        var p = new int[w * h];
+        for (int i = 0; i < p.Length; i++) p[i] = unchecked((int)0xFF20242C);
+        int[] d = { now.Hour / 10, now.Hour % 10, now.Minute / 10, now.Minute % 10 }, at = { 2, 7, 15, 20 };
+        for (int i = 0; i < 4; i++)
+            for (int r = 0; r < 6; r++)
+                for (int c = 0; c < 4; c++)
+                    if (Digits[d[i]][r][c] == '#') p[(2 + r) * w + at[i] + c] = -1;
+        foreach (int r in new[] { 3, 6 }) p[r * w + 12] = p[r * w + 13] = -1;
+        var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, p, w * 4);
+        b.Freeze();
+        return b;
+    }
+
+    // 画在照片前面的两只手：一左一右捏着边，右手抬起一点再拍下去
+    public static void DrawHands(DrawingContext dc, Sprite s, Pet p)
+    {
+        if (!p.HasCard || !p.Knocking) return;
+        double reach = Q(p.CardW / 2 + 4), lift = Q(p.Tap * 6);
+        Hand(dc, s, p.CardX - reach, -20);
+        Hand(dc, s, p.CardX + reach - 8, -20 - lift);
+    }
+
+    static void Hand(DrawingContext dc, Sprite s, double x, double y)
+    {
+        dc.DrawRectangle(s.Body.Fills[0], null, new Rect(Q(x), y, 8, 6));
+        dc.DrawRectangle(s.Body.Fills[1], null, new Rect(Q(x), y + 6, 8, 2));
+    }
+
+    // ---------- 睡觉：随手拿出来的床和台灯，侧躺着盖被子 ----------
+    const int LieSize = 80;                                   // 躺倒时先画到这张小画布上再转，单位是像素
+    const double LieX = 80, LieY = 112;                       // 脚底中心在小画布里的位置（svg 单位）
+    static readonly RenderTargetBitmap lying = new RenderTargetBitmap(LieSize, LieSize, 96, 96, PixelFormats.Pbgra32);
+    static readonly int[] QuiltTop = { 38, 38, 38, 38, 38, 36, 36, 34, 32, 28, 22, 14, 10, 8, 8 };    // 被子每一列多高，往脚那头塌下去
+    const double QuiltX = 4;
+    static int Deeper(Pet p) { return p.Hat < 0 ? 10 : 0; }    // 没有帽子占着枕头：人往床头多躺几格，被子也多盖几格
+
+    static void DrawBed(DrawingContext dc, Sprite s, Pet p)
+    {
+        int side = p.BedSide;
+        bool asleep = p.Lie >= 1;
+        double breath = asleep && p.Breath % 3 < 1.5 ? Cell : 0;
+        double quilt = Q(QuiltX - Deeper(p) * Cell + (QuiltTop.Length + Deeper(p)) * Cell * (1 - p.Cover));
+
+        double soft = p.Bed >= 1 && p.Rise >= Pet.Mattress - 1 ? 2 : 0;                  // 陷进床垫一点
+        if (p.Bed >= 1) DrawProp(dc, p, true);
+        double sag = p.Rise >= Pet.Mattress ? Q(Pet.Mattress * 1.3 * p.BedSoft.S) : 0;    // 床垫被压低，它也跟着低
+        dc.PushTransform(new TranslateTransform(0, sag - Q(p.Rise)));
+        Render(lying, LieX, LieY, d =>
+        {
+            DrawFigure(d, s, p);
+            if (!asleep) return;
+            Rect b = s.Body.Box;                              // 朝上的那侧随呼吸鼓起来，暗边换到贴地的那侧
+            foreach (var part in p.Bed < 1 ? new[] { new Rect(0, -26, 0, 16) } : new[] { new Rect(-side * Cell * 2, -26, 0, 6), new Rect(-side * Cell, -20, 0, 6), new Rect(0, -14, 0, 4) })      // 头那半截被枕头垫高
+            {
+                double y = part.Y, h = part.Height, o = part.X;
+                d.DrawRectangle(s.Body.Fills[0], null, side < 0 ? new Rect(b.Right - Cell + o, y, Cell + breath, h) : new Rect(b.X - breath + o, y, Cell + breath, h));
+                if (side < 0) d.DrawRectangle(s.Body.Fills[1], null, new Rect(b.X + o, y, Cell, h));
+            }
+            if (p.Bed < 1) return;
+            double ax = side < 0 ? -10 : -8;                  // 上面那只手软软地搭在身前
+            d.DrawRectangle(s.Body.Fills[1], null, new Rect(ax, -20, 18, 8));
+            d.DrawRectangle(s.Body.Fills[0], null, new Rect(side < 0 ? ax + 2 : ax, -20, 16, 6));
+        });
+        int deg = ((int)Math.Round(p.Lie * 9) * 10 * side + 360) % 360;
+        var img = Rotate(lying, deg, LieX / Cell, (LieY - 16) / Cell);
+        if (p.Soft.Moving) img = Stretch(img, 1 + p.Soft.S * .9, 1 - p.Soft.S, LieX / Cell, LowestRow(img) + 1);
+        double bottom = (LowestRow(img) + 1) * Cell - LieY;   // 转到哪个角度都让最低点挨着地
+        double dx = Q((-side * 4 + side * (Deeper(p) * Cell)) * p.Lie), dy = -bottom + soft;
+        double show = quilt + 4;                              // 被子底下的部分不画
+        if (p.Cover > 0) dc.PushClip(new RectangleGeometry(side < 0 ? new Rect(-90, -120, 90 + show, 130) : new Rect(-show, -120, 90 + show, 130)));
+        dc.DrawImage(img, new Rect(dx - LieX, dy - LieY, LieSize * Cell, LieSize * Cell));
+        if (p.Cover > 0) dc.Pop();
+        dc.Pop();
+        if (soft > 0 && p.Rise < Pet.Mattress + 2)            // 床垫前沿挡住陷下去的部分
+        {
+            dc.PushTransform(new TranslateTransform(Q(p.X + p.BedOff) - Q(p.X), sag));
+            Side(dc, Tone[0], side, -40, -12, 74, 2);
+            dc.Pop();
+        }
+        if (p.Cover > 0)
+        {
+            dc.PushTransform(new TranslateTransform(0, sag - Pet.Mattress));
+            DrawQuilt(dc, p, side, quilt, breath);
+            dc.Pop();
+        }
+        if (p.Bed > 0 && p.Bed < 1) DrawProp(dc, p, true);
+        if (p.Lamp > 0) DrawProp(dc, p, false);
+    }
+
+    // 床或台灯：在手边和摆放位置之间飞，边飞边变大
+    static readonly RenderTargetBitmap prop = new RenderTargetBitmap(80, 40, 96, 96, PixelFormats.Pbgra32);
+    static void DrawProp(DrawingContext dc, Pet p, bool bed)
+    {
+        double k = bed ? p.Bed : p.Lamp, x1 = Q(p.X + p.BedOff) - Q(p.X) + (bed ? 0 : p.BedSide * 56);      // 摆好后的中心
+        double x0 = p.BedSide * 28, y0 = -22;                // 手边
+        var soft = bed ? p.BedSoft : p.LampSoft;
+        if (k >= 1 && !soft.Moving)
+        {
+            dc.PushTransform(new TranslateTransform(x1, 0));
+            if (bed) DrawFrame(dc, p); else DrawLamp(dc, p);
+            dc.Pop();
+            return;
+        }
+        Render(prop, 80, 76, d => { if (bed) DrawFrame(d, p); else DrawLamp(d, p); });
+        if (k >= 1)
+        {
+            dc.DrawImage(Stretch(prop, 1 + soft.S * (bed ? .25 : .9), 1 - soft.S, 40, 38), new Rect(x1 - 80, -76, 160, 80));
+            return;
+        }
+        double size = .12 + .88 * Math.Min(1, k * 1.35);
+        double x = Q(x0 + (x1 - x0) * k), y = Q(y0 * (1 - k) - Math.Sin(Math.PI * k) * (bed ? 26 : 24));
+        dc.DrawImage(Stretch(prop, size, size, 40, 38), new Rect(x - 80, y - 76, 160, 80));
+    }
+
+    // 以 (cx, cy) 为中心缩放，每格只取原图一个像素，不混色
+    static BitmapSource Stretch(BitmapSource src, double kx, double ky, double cx, double cy)
+    {
+        int w = src.PixelWidth, h = src.PixelHeight;
+        int[] a = new int[w * h], b = new int[w * h];
+        src.CopyPixels(a, w * 4, 0);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int sx = (int)Math.Floor(cx + (x + .5 - cx) / kx), sy = (int)Math.Floor(cy + (y + .5 - cy) / ky);
+                if (sx >= 0 && sx < w && sy >= 0 && sy < h) b[y * w + x] = a[sy * w + sx];
+            }
+        return BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, b, w * 4);
+    }
+
+    // 木头床：床头板、床尾板、床垫、枕头，没盖的时候被子叠在床尾
+    static void DrawFrame(DrawingContext dc, Pet p)
+    {
+        int s = p.BedSide;
+        Side(dc, Wood, s, -46, -32, 6, 32); Side(dc, WoodLite, s, -46, -34, 6, 2); Side(dc, WoodDark, s, -42, -32, 2, 32);
+        Side(dc, Wood, s, 34, -20, 6, 20); Side(dc, WoodLite, s, 34, -22, 6, 2); Side(dc, WoodDark, s, 38, -20, 2, 20);
+        Side(dc, Wood, s, -40, -8, 74, 4); Side(dc, WoodDark, s, -40, -4, 74, 2);
+        Side(dc, Tone[0], s, -40, -14, 74, 4); Side(dc, Tone[1], s, -40, -10, 74, 2);
+        Side(dc, White, s, -36, -20, 36, 2); Side(dc, Tone[0], s, -38, -18, 42, 2); Side(dc, Tone[1], s, -38, -16, 44, 2);
+        if (p.Cover > 0) return;
+        Brush[] c = Cloth[p.Hat == 1 ? 0 : 1];
+        Side(dc, c[1], s, 16, -22, 16, 2); Side(dc, c[2], s, 14, -20, 20, 4); Side(dc, c[3], s, 14, -16, 20, 2);
+        Side(dc, Tone[0], s, 14, -20, 2, 6);
+    }
+
+    // 台灯：细杆，上窄下宽的灯罩，亮和灭两种颜色
+    static readonly Brush[] ShadeOn = { B("#FFF3C2"), B("#FFD766"), B("#EDB23A") }, ShadeOff = { B("#B9A98A"), B("#94846A"), B("#6F624E") };
+    static void DrawLamp(DrawingContext dc, Pet p)
+    {
+        var c = p.LampOn ? ShadeOn : ShadeOff;
+        dc.DrawRectangle(Pal['K'], null, new Rect(-6, -2, 12, 2));
+        dc.DrawRectangle(Pal['k'], null, new Rect(-4, -4, 8, 2));
+        dc.DrawRectangle(Pal['K'], null, new Rect(-1 - 1, -34, 2, 30));
+        for (int i = 0; i < 6; i++)
+        {
+            double w = 4 + i / 2 * 2 + 2, y = -46 + i * 2;
+            dc.DrawRectangle(c[1], null, new Rect(-w, y, w * 2, 2));
+            dc.DrawRectangle(c[0], null, new Rect(-w + 2, y, 4, 2));
+            dc.DrawRectangle(c[2], null, new Rect(w - 2, y, 2, 2));
+        }
+        dc.DrawRectangle(c[2], null, new Rect(-10, -34, 20, 2));
+        if (!p.LampOn) return;
+        dc.DrawRectangle(ShadeOn[0], null, new Rect(-4, -32, 8, 2));     // 灯泡，和几道短短的光
+        foreach (int d in new[] { -1, 1 })
+        {
+            dc.DrawRectangle(ShadeOn[1], null, new Rect(d < 0 ? -16 : 12, -40, 4, 2));
+            dc.DrawRectangle(ShadeOn[1], null, new Rect(d < 0 ? -14 : 12, -30, 2, 2));
+            dc.DrawRectangle(ShadeOn[1], null, new Rect(d < 0 ? -14 : 12, -50, 2, 2));
+        }
+    }
+
+    static void DrawQuilt(DrawingContext dc, Pet p, int side, double left, double breath)
+    {
+        Brush[] c = Cloth[p.Hat == 1 ? 0 : 1];                // 红帽子配蓝被子，其余配红被子
+        double edge = 0;
+        for (int i = -Deeper(p); i < QuiltTop.Length; i++)
+        {
+            double x = QuiltX + i * Cell, h = Q(QuiltTop[Math.Min(QuiltTop.Length - 1, i + Deeper(p))] * (1 - p.Soft.S) + (i + Deeper(p) < 8 ? breath : 0));
+            if (x < left) continue;
+            if (edge == 0) edge = h;
+            Side(dc, c[2], side, x, -h, Cell, h + 8);
+            Side(dc, c[1], side, x, -h, Cell, Cell);          // 上沿一条亮边
+            Side(dc, c[3], side, x, 6, Cell, Cell);
+            if ((i + Deeper(p)) % 3 == 1)
+                for (double y = 8 + (i + Deeper(p)) % 2 * 4; y < h - 6; y += 8) Side(dc, c[1], side, x, -y, Cell, Cell);
+        }
+        if (edge == 0) return;
+        Side(dc, Tone[0], side, left, -edge, 4, edge + 8);    // 翻过来的白边
+        Side(dc, Tone[2], side, left + 4, -edge, Cell, edge + 8);
+    }
+
+    // 按头朝左摆的位置画一块，头朝右时左右对调
+    static void Side(DrawingContext dc, Brush b, int side, double x, double y, double w, double h)
+    {
+        dc.DrawRectangle(b, null, new Rect(side < 0 ? x : -x - w, y, w, h));
+    }
+
+    static int LowestRow(BitmapSource b)
+    {
+        int w = b.PixelWidth, h = b.PixelHeight;
+        var a = new int[w * h];
+        b.CopyPixels(a, w * 4, 0);
+        for (int i = a.Length - 1; i >= 0; i--) if (a[i] != 0) return i / w;
+        return h - 1;
+    }
+
+    static void DrawFigure(DrawingContext dc, Sprite s, Pet p)
+    {
+        bool moving = p.WalkAmt > .5;
+        double swing = Math.Sin(p.Phase);
+        double bob = moving && !p.Dragging && Math.Abs(swing) > .6 ? -Cell : 0;
+        double sink = Q(Math.Max(-2, Math.Min(7, p.Sink * .9 + p.Crouch)));
+        double lean = Q(p.Lean * 2) + (p.Strain && (int)(p.Breath * 12) % 4 == 0 ? Cell : 0);     // 使劲时上半身偶尔颤一下
+
+        if (p.Skates)                                         // 站在雪橇上，整个人高两格
+        {
+            DrawSled(dc, 0, 0, p.SledDir, 0);
+            dc.PushTransform(new TranslateTransform(0, -Cell * 2));
+        }
+        dc.PushTransform(new TranslateTransform(0, sink));
+        for (int i = 0; i < s.Feet.Count; i++)
+        {
+            if (p.Dragging || p.Kick > .5)                    // 悬空：四条腿姿势一致，不各动各的
+            {
+                Rect f = s.Feet[i].Box;
+                double knee = f.Y + Cell * 2;
+                double lift = p.Dragging ? 0 : Q(Math.Min(4, Math.Max(0, p.VY) * .01));      // 掉得越快，腿一起往上收
+                double sway = Q(p.PomX * .6 + (p.Dragging ? Math.Sin(p.LegPhase) * 1.2 : 0)); // 横着飞时小腿一起往后摆
+                dc.PushTransform(new TranslateTransform(0, -lift - Math.Max(0, sink)));
+                dc.PushClip(new RectangleGeometry(new Rect(-80, f.Y, 160, Cell * 2)));
+                Moved(dc, s.Feet[i], 0, 0);
+                dc.Pop();
+                dc.PushClip(new RectangleGeometry(new Rect(-80, knee, 160, f.Bottom - knee)));
+                Moved(dc, s.Feet[i], sway, 0);
+                dc.Pop(); dc.Pop();
+                continue;
+            }
+            if (p.Bed >= 1 && p.Lie > .4)                     // 躺在床上：腿缩起来一点，小腿软软垂着
+            {
+                Rect f = s.Feet[i].Box;
+                double knee = f.Y + Cell;
+                dc.PushClip(new RectangleGeometry(new Rect(-80, f.Y, 160, Cell)));
+                Moved(dc, s.Feet[i], 0, 0);
+                dc.Pop();
+                dc.PushClip(new RectangleGeometry(new Rect(-80, knee, 160, Cell * 2)));
+                Moved(dc, s.Feet[i], i == (p.BedSide < 0 ? 0 : s.Feet.Count - 1) ? 0 : p.BedSide * Cell, -Cell);
+                dc.Pop();
+                continue;
+            }
+            if (p.Skates && Math.Abs(p.Push) > .2)            // 发力：四条小腿一起往后蹬
+            {
+                Rect f = s.Feet[i].Box;
+                Moved(dc, s.Feet[i], 0, -Math.Max(0, sink) - Cell * 2);
+                dc.PushClip(new RectangleGeometry(new Rect(-80, f.Y + Cell * 2 - sink, 160, 20)));
+                Moved(dc, s.Feet[i], Q(-p.Turn * p.Push * 4), -sink);
+                dc.Pop();
+                continue;
+            }
+            if (p.ToeUp > 0 && i == (p.Toe < 0 ? 0 : s.Feet.Count - 1))      // 打拍子：原地抬起来，上半截缩到身子后面
+            {
+                Moved(dc, s.Feet[i], 0, -sink - p.ToeUp * Cell);
+                continue;
+            }
+            if (sink < 0) Moved(dc, s.Feet[i], 0, 0);         // 回弹时腿被拉长一点
+            double a = i % 2 == 0 ? swing : -swing;
+            double fy = moving && a > .3 ? -Cell : 0;
+            Moved(dc, s.Feet[i], 0, bob - sink);              // 垫一层，身体抬起时脚不脱节
+            if (fy == 0) Moved(dc, s.Feet[i], 0, -sink);
+        }
+        dc.PushTransform(new TranslateTransform(lean, bob));
+        bool pillow = p.Bed >= 1 && p.Lie > .6;
+        int tilt = pillow ? -p.BedSide * 2 : (int)Math.Round(p.Tilt), bands = Math.Abs(tilt) + 1;
+        double nod = Q(p.Nod), jump = p.Hat < 0 ? nod : Q(p.Nod + p.Bounce);    // 肩膀以上整个往下沉，肚子那截被压短
+        bool soft = p.Loose && !pillow && Math.Abs(tilt) < 3;
+        if (soft) bands = Math.Max(2, bands);
+        if (tilt == 0 && !soft) DrawUpper(dc, s, p, bob != 0, true);
+        else
+        {
+            // 歪身子：越往上错开越多，保持整像素。切口避开帽子、眼睛和手，帽子永远是完整的一块
+            double[] cut = pillow ? PillowCuts : soft ? Cuts[1] : Cuts[Math.Min(bands - 2, Cuts.Length - 1)];
+            double brim = p.Hat >= 0 ? s.Body.Box.Y + Cell * 2 - Q(p.HatLift) + Q(p.HatDown) : -200;
+            for (int i = 0; i < bands; i++)
+            {
+                double bottom = i == 0 ? 0 : Cut(cut, i - 1, brim), top = i == bands - 1 ? -120 : Cut(cut, i, brim);
+                if (bottom <= top) continue;
+                if (i == 0 && nod < 0) top += nod;            // 头抬高时脖子补上，不露缝
+                dc.PushTransform(new TranslateTransform(Math.Sign(tilt) * i * Cell, i == 0 ? 0 : nod));
+                dc.PushClip(new RectangleGeometry(new Rect(-80, top, 160, bottom - top)));
+                DrawUpper(dc, s, p, bob != 0, false);
+                dc.Pop(); dc.Pop();
+            }
+            int at = 0;
+            while (at < bands - 1 && Cut(cut, at, -200) > -26) at++;
+            dc.PushTransform(new TranslateTransform(Math.Sign(tilt) * at * Cell, nod));
+            dc.PushClip(new RectangleGeometry(new Rect(-80, Math.Max(-120, brim), 160, 200)));       // 帽檐以上的看不见
+            DrawFace(dc, s, p);
+            dc.Pop(); dc.Pop();
+            if (p.Phones >= 1)                                // 耳机跟着帽子走，也不切开
+                Moved(dc, d => DrawPhones(d, p, s.Body.Box.X + s.Body.Box.Width / 2, p.Hat >= 0 ? brim : s.Body.Box.Y + Cell * 2), tilt * Cell, jump);
+        }
+        dc.Pop(); dc.Pop();
+        if (p.Skates) dc.Pop();
+    }
+    static readonly double[][] Cuts = { new double[] { -24 }, new double[] { -16, -24 }, new double[] { -16, -24, -28 }, new double[] { -12, -16, -24, -28 } };
+    static readonly double[] PillowCuts = { -14, -20 };       // 枕着枕头：从肩膀往上慢慢垫高
+    static double Cut(double[] cut, int i, double brim) { return Math.Max(brim, cut[Math.Min(i, cut.Length - 1)]); }
+
+    // 雪橇：黄色木板、红色滑轨，头上高高翘起一个卷。头朝右画，turn 是翻到第几个四分之一圈
+    static readonly string[] SledMap = {
+        "..........................RR.",
+        ".........................R..R",
+        "............................R",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYyRR",
+        "RRRRRRRRRRRRRRRRRRRRRRRRRRRr." };
+    static readonly Dictionary<char, Brush> SledInk = new Dictionary<char, Brush> {
+        { 'Y', B("#F2B632") }, { 'y', B("#C98A1E") }, { 'R', B("#D8343F") }, { 'r', B("#9C2230") } };
+
+    static void DrawSled(DrawingContext dc, double x, double y, int dir, int turn)
+    {
+        int h = SledMap.Length, w = SledMap[0].Length;
+        for (int r = 0; r < h; r++)
+            for (int c = 0; c < w; c++)
+            {
+                char ch = SledMap[r][c];
+                if (ch == '.') continue;
+                int a = c - 13, b = r - h, t;                 // 相对木板中间
+                for (int i = 0; i < turn; i++) { t = a; a = b; b = -t - 1; }
+                dc.DrawRectangle(SledInk[ch], null, new Rect(Q(x) + (dir > 0 ? a : -a - 1) * Cell, Q(y) + b * Cell, Cell, Cell));
+            }
+    }
+
+    // 头顶绕圈的小星星，前半圈在帽子前面，后半圈在后面
+    static void Stars(DrawingContext dc, Pet p, bool front)
+    {
+        double cx = p.BedSide * 24 * p.Lie, cy = (p.Hat >= 0 ? -48 : -36) * (1 - p.Lie) - 40 * p.Lie;    // 躺着时绕着脑袋上方转
+        for (int i = 0; i < 3; i++)
+        {
+            double a = p.DizzyT * 5 + i * Math.PI * 2 / 3;
+            if (Math.Sin(a) >= 0 == front)
+                Map(dc, StarMap, cx + Math.Cos(a) * (24 - 6 * p.Lie), cy + Math.Sin(a) * 5, 0, false);
+        }
+    }
+
+    // 晕眼：3x3 的圈，缺口一直在转
+    static void DizzyEye(DrawingContext dc, Rect e, Brush ink, Pet p)
+    {
+        bool left = e.X < 0;
+        double x0 = left ? e.X : e.Right - Cell * 3, y0 = e.Y;
+        int gap = (int)((p.Dizzy ? p.DizzyT * 11 : p.Angle / 45.0)) % 8;
+        if (!left) gap = 7 - gap;
+        for (int i = 0; i < 8; i++)
+            if (i != gap) dc.DrawRectangle(ink, null, new Rect(x0 + RingX[i] * Cell, y0 + RingY[i] * Cell, Cell, Cell));
+    }
+    // 使劲眼：左边 >，右边 <
+    static void StrainEye(DrawingContext dc, Rect e, Brush ink)
+    {
+        bool left = e.X < 0;
+        double x0 = left ? e.X : e.Right - Cell * 3;
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 2; c++)
+                dc.DrawRectangle(ink, null, new Rect(x0 + (left ? (r == 1 ? 1 : 0) + c : (r == 1 ? 0 : 1) + c) * Cell, e.Y + r * Cell, Cell, Cell));
+    }
+    // 眯眯眼：两边都是 ^，顶上平一点才显得软
+    static void HappyEye(DrawingContext dc, Rect e, Brush ink)
+    {
+        dc.DrawRectangle(ink, null, new Rect(e.X, e.Y, Cell * 2, Cell));
+        dc.DrawRectangle(ink, null, new Rect(e.X - Cell, e.Y + Cell, Cell, Cell));
+        dc.DrawRectangle(ink, null, new Rect(e.X + Cell * 2, e.Y + Cell, Cell, Cell));
+    }
+    static readonly int[] RingX = { 0, 1, 2, 2, 2, 1, 0, 0 }, RingY = { 0, 0, 0, 1, 2, 2, 2, 1 };
+
+    // 眼睛和额角的冷汗。身子歪的时候整块跟着挪，不会被切口切斜
+    static void DrawFace(DrawingContext dc, Sprite s, Pet p)
+    {
+        if (s.Eyes != null)
+        {
+            double ex = Q(p.Turn * 2 + p.LookX * 1.4), ey = Q(p.LookY * 1.4);
+            dc.PushTransform(new TranslateTransform(ex, ey));
+            if (p.Strain) foreach (Rect e in s.Eyes.Rects) StrainEye(dc, e, s.Eyes.Fills[0]);
+            else if (p.Happy) foreach (Rect e in s.Eyes.Rects) HappyEye(dc, p.Hat < 0 ? e : new Rect(e.X, e.Y + Cell, e.Width, e.Height), s.Eyes.Fills[0]);      // 戴帽子时低一格，不跟帽檐糊在一起
+            else if (p.DizzyEyes) foreach (Rect e in s.Eyes.Rects) DizzyEye(dc, e, s.Eyes.Fills[0], p);
+            else if (p.Eye > .6)
+            {
+                s.Eyes.Draw(dc);
+                if (p.Eye > 1.27)                             // 吓到了：眼睛瞪大一格
+                    foreach (Rect e in s.Eyes.Rects) dc.DrawRectangle(s.Eyes.Fills[0], null, new Rect(e.X, e.Bottom, e.Width, Cell));
+            }
+            else                                              // 闭眼：只留下半截，一条像素线
+                for (int i = 0; i < s.Eyes.Rects.Count; i++)
+                {
+                    Rect e = s.Eyes.Rects[i];
+                    dc.DrawRectangle(s.Eyes.Fills[i], null, new Rect(e.X, e.Bottom - Cell, e.Width, Cell));
+                }
+            dc.Pop();
+        }
+        if (p.Drops != 0)                                     // 额角挂着一大滴冷汗，一上一下往下滑
+        {
+            double y = -28 + (p.Breath % .8 < .4 ? 0 : Cell);
+            Side(dc, Water, -p.Drops, 14, y, Cell, Cell);
+            Side(dc, Water, -p.Drops, 12, y + Cell, 4, 4);
+            Side(dc, Pal['z'], -p.Drops, 14, y + Cell, Cell, 4);
+            Side(dc, Pal['z'], -p.Drops, 12, y + Cell * 2, 4, Cell);
+        }
+    }
+
+    static void DrawUpper(DrawingContext dc, Sprite s, Pet p, bool bouncing, bool face)
+    {
+        double tuck = Q(8 * Math.Min(1, p.Lie * 3));          // 躺下时手收到身子后面
+        if (s.ArmL != null && p.WipeSide >= 0) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
+        if (s.ArmR != null && !p.Knocking && p.WipeSide <= 0) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
+        Rect t = s.Body.Box;
+        double down = p.Hat >= 0 ? Q(p.HatDown) : 0;
+        double brim = t.Y + Cell * 2 - Q(p.HatLift) + down;
+        if (down > 0) dc.PushClip(new RectangleGeometry(new Rect(-80, brim - Cell, 160, 80)));   // 套在帽子里的部分看不见
+        s.Body.Draw(dc);
+        foreach (var o in s.Others) o.Draw(dc);
+        if (p.Hat >= 0 && p.HatLift < 1 && down == 0)
+            dc.DrawRectangle(HatShadow, null, new Rect(t.X, t.Y + Cell * 2, t.Width, Cell));     // 帽檐的影子
+        if (face) DrawFace(dc, s, p);
+        if (down > 0) dc.Pop();
+        if (p.Hat < 0) Drift(dc, HeadSnow, p.HatSnow, t.X, t.Y);
+        if (p.Hat >= 0) DrawHat(dc, p, t.X + t.Width / 2, brim, bouncing);
+        if (face && p.Phones >= 1) DrawPhones(dc, p, t.X + t.Width / 2, brim);
+        if (p.WipeSide != 0)                                  // 胳膊横过额头，手从那头抹到这头
+        {
+            double hx = Q(-14 + 24 * p.Wipe);
+            Side(dc, s.Body.Fills[0], -p.WipeSide, 16, -30, 6, 10);
+            Side(dc, s.Body.Fills[1], -p.WipeSide, 16, -20, 6, 2);
+            Side(dc, s.Body.Fills[0], -p.WipeSide, hx, -34, 22 - hx, 6);
+            Side(dc, s.Body.Fills[1], -p.WipeSide, hx, -28, 16 - hx, 2);
+        }
+        if (p.Held != Item.None && p.Scene != null)
+        {
+            bool right = p.ArmR > p.ArmL;
+            var arm = right ? s.ArmR : s.ArmL;
+            Rect a = arm != null ? arm.Box : t;
+            var m = MapOf(p.Held, p.Scene);
+            Map(dc, m, a.X + a.Width / 2 + (right ? 2 : -2), a.Y + Q(-(right ? p.ArmR : p.ArmL) * 12) - m.Length,
+                p.Scene.ScarfKind, p.Held == Item.TwigR);
+        }
+    }
+
+    // 积雪：{列, 行, 积到多少才出现}，相对部件左上角
+    static readonly double[,] PomSnow = { { 2, 0, .06 }, { 3, 0, .12 }, { 1, 0, .3 }, { 4, 0, .36 }, { 2, -1, .62 }, { 3, -1, .7 } };
+    static readonly double[,] DomeSnow = { { 4, 0, .1 }, { 12, 1, .16 }, { 3, 1, .22 }, { 11, 0, .28 }, { 2, 1, .4 }, { 13, 1, .44 },
+        { 1, 2, .52 }, { 14, 2, .56 }, { -1, 5, .6 }, { 16, 5, .64 }, { 0, 5, .72 }, { 15, 5, .76 }, { 4, -1, .8 }, { 3, 0, .84 }, { 12, 0, .88 }, { 11, -1, .92 } };
+    static readonly double[,] HeadSnow = { { 3, 0, .06 }, { 9, 0, .12 }, { 4, 0, .2 }, { 12, 0, .26 }, { 10, 0, .32 }, { 6, 0, .4 }, { 1, 0, .46 }, { 5, 0, .52 },
+        { 11, 0, .58 }, { 14, 0, .64 }, { 2, 0, .7 }, { 7, 0, .74 }, { 8, 0, .78 }, { 13, 0, .82 }, { 4, -1, .86 }, { 5, -1, .9 }, { 10, -1, .94 } };
+
+    static void Drift(DrawingContext dc, double[,] cells, double amount, double x, double y)
+    {
+        for (int i = 0; i < cells.GetLength(0); i++)
+            if (amount > cells[i, 2])
+                dc.DrawRectangle(i % 4 == 3 ? Tone[1] : White, null, new Rect(x + cells[i, 0] * Cell, y + cells[i, 1] * Cell, Cell, Cell));
+    }
+
+    // bottom 是翻边的下沿。从后往前：毛球、帽身、翻边
+    static void DrawHat(DrawingContext dc, Pet p, double cx, double bottom, bool bouncing)
+    {
+        double cuff = bottom - HatCuff.Length * Cell, dome = cuff - HatDome.Length * Cell;
+        double swing = Q(p.PomX), lag = Q(p.PomX * .45);
+        double pomY = dome - (HatPom.Length - 1) * Cell + (bouncing ? Cell : 0);
+        Map(dc, HatPom, cx + swing, pomY + HatPom.Length, p.Hat, false);
+        for (int i = 0; i < HatDome.Length; i++)              // 帽顶两行比下面软，会跟着歪
+            Map(dc, new[] { HatDome[i] }, cx + (i < 2 ? lag : 0), dome + i * Cell + 1, p.Hat, false);
+        Map(dc, HatCuff, cx, cuff + HatCuff.Length, p.Hat, false);
+        Drift(dc, PomSnow, p.HatSnow, Q(cx + swing - 6), Q(pomY));
+        Drift(dc, DomeSnow, p.HatSnow, Q(cx - 16), dome);
+    }
+
+    static void Moved(DrawingContext dc, Action<DrawingContext> draw, double x, double y)
+    {
+        dc.PushTransform(new TranslateTransform(x, y)); draw(dc); dc.Pop();
+    }
+
+    static void Moved(DrawingContext dc, Part p, double x, double y)
+    {
+        dc.PushTransform(new TranslateTransform(x, y)); p.Draw(dc); dc.Pop();
+    }
+
+    // ---------- 雪景 ----------
+    public static void DrawScene(DrawingContext dc, SnowScene s)
+    {
+        double m = Math.Max(0, s.Melt), mx = SnowScene.ManX;
+        int rows = (int)Math.Round(s.Snow * 3);
+        for (int i = 0; i < rows; i++)
+        {
+            double hw = Q(100 - i * 14);
+            dc.DrawRectangle(i == 0 ? Tone[1] : Tone[0], null, Strip(s, -hw, hw, -(i + 1) * Cell));
+        }
+        if (m > 0 && s.Base != null)
+        {
+            double pw = Q(30 * Math.Min(1, m * 2) * (m > .8 ? (1 - m) * 5 : 1));
+            dc.DrawRectangle(Water, null, Strip(s, mx - pw, mx + pw, -Cell));
+        }
+        if (m > .85) return;                                  // 最后只剩水洼慢慢缩小
+
+        double k = Math.Max(.05, 1 - m * 1.15);               // 融化：一格一格往下塌
+        double shake = s.Wobble > 0 && (int)(s.Wobble * 14) % 2 == 1 ? Cell : 0;
+        bool stacked = s.Age[(int)Item.Eyes] >= 0;
+        if (s.Base != null)
+            if (s.Base.Packed) DrawPacked(dc, BodyMap, mx, 0, k, 1 + m * .4, s.BodyFrom, s.Fresh && s.Layers < 4 ? s.BodyFrom + (s.Layers == 1 ? 3 : 5) : 0); else DrawBall(dc, s.Base, 0, k, m);
+        if (s.Head != null)
+            if (s.Head.Packed) DrawPacked(dc, HeadMap, mx + (stacked ? shake : 0), -24 * k, k, 1 + m * .4, s.HeadFrom, s.Fresh && s.Layers > 3 ? s.HeadFrom + (s.Layers == 4 ? 5 : 3) : 0); else DrawBall(dc, s.Head, 0, k, m);
+        double hx = mx + shake;
+        if (m < .35)
+        {
+            Deco(dc, s, Item.Buttons, mx, -11 * k);
+            Deco(dc, s, Item.TwigL, mx - 17, -20 * k);
+            Deco(dc, s, Item.TwigR, mx + 17, -20 * k);
+            Deco(dc, s, Item.Eyes, hx, -33 * k);
+            Deco(dc, s, Item.Nose, hx + 4, -29 * k);
+        }
+        int n = Hats[s.HatKind].Length;
+        Deco(dc, s, Item.Scarf, mx, Math.Min(-5, -21 * k));
+        Deco(dc, s, Item.Hat, hx, Math.Min(-n, -37 * k - n));
+
+        foreach (var p in s.Puffs) dc.DrawRectangle(FlakeBlue, null, new Rect(Q(p.X), Q(p.Y - 2), Cell, Cell));
+        foreach (var f in s.Flakes)
+        {
+            double x = Q(f.X), y = Q(f.Y);
+            if (f.Size > 1)                                   // 大雪花：小十字
+            {
+                dc.DrawRectangle(FlakeBlue, null, new Rect(x - 2, y, 6, 2));
+                dc.DrawRectangle(FlakeBlue, null, new Rect(x, y - 2, 2, 6));
+                dc.DrawRectangle(White, null, new Rect(x, y, 2, 2));
+            }
+            else dc.DrawRectangle(f.VY > 23 ? White : FlakeBlue, null, new Rect(x, y, 2, 2));
+        }
+    }
+
+    // 地上的一条雪，摆在窗口上时不超出窗口
+    static Rect Strip(SnowScene s, double l, double right, double y)
+    {
+        l = Q(Math.Max(l, s.ClipL)); right = Q(Math.Min(right, s.ClipR));
+        return new Rect(l, y, Math.Max(0, right - l), Cell);
+    }
+
+    // 拍实的雪块；k 是融化时的高度比例，wide 是变宽的比例
+    // from 以上的行还没冒出来；from 到 fat 之间是刚冒出来的，左右各胖一格
+    static void DrawPacked(DrawingContext dc, string[] map, double cx, double bottom, double k, double wide, int from, int fat)
+    {
+        int sh = map.Length, sw = map[0].Length;
+        int h = Math.Max(1, (int)Math.Round(sh * k)), w = (int)Math.Round(sw * wide / 2) * 2;
+        double x0 = Q(cx - w), y0 = Q(bottom) - h * Cell;
+        for (int j = 0; j < h; j++)
+        {
+            int row = (int)((j + .5) * sh / h);
+            if (row < from) continue;
+            int more = row < fat ? 1 : 0, rw = w + more * 2;
+            for (int i = 0; i < rw; i++)
+            {
+                char ch = map[row][(int)((i + .5) * sw / rw)];
+                if (ch != '.') dc.DrawRectangle(Tone[ch - 'a'], null, new Rect(x0 + (i - more) * Cell, y0 + j * Cell, Cell, Cell));
+            }
+        }
+    }
+
+    // ---------- 雪花球 ----------
+    static readonly string[] MiniMan = { ".KKK.", "KKKKK", ".aab.", ".aab.", "RRRRR", "aaabb", "aaabb", "aabbb" };
+    static readonly Brush Glass = B("#7FA9D6"), Night = B("#2F4A78"), Night2 = B("#3C5C92"), Shine = B("#D8ECFB"),
+        Wood = B("#8A5A3C"), WoodDark = B("#6A4029"), WoodLite = B("#A8744F");
+
+    // 包袱：花布裹着雪人，露出两根树枝；落地压扁一下，松开结，摊平
+    static readonly string[] BundleMap = {
+        ".....11........22.....",
+        "....1122......2233....",
+        ".....1222....2233.....",
+        "......11222.2233......",
+        "........112233........",
+        ".........1223.........",
+        ".......12233223.......",
+        ".....112232222333.....",
+        "b.b.11222322223233.b.b",
+        ".bb1122023222202233bb.",
+        "..b1222222222222233b..",
+        "..112202222022220233..",
+        "..112222222222222233..",
+        "..112222022220222233..",
+        "..122022222222222033..",
+        "...12222202222022233..",
+        "....33333333333333...." };
+    static readonly string[] LooseMap = {
+        "...11..............22...",
+        "..1122....eeff....2233..",
+        "...12222eeeeefff22233...",
+        "..122022222222222022233.",
+        "..112222202222202222233.",
+        "...33333333333333333333." };
+    static readonly string[] FlatMap = {
+        ".11......................22.",
+        "1122222222022222022222222233",
+        ".33333333333333333333333333." };
+    static readonly Brush Touch = B("#01000000");             // 几乎看不见，只用来接住鼠标
+
+    static void DrawBundle(DrawingContext dc, Globe g)
+    {
+        var m = g.Open < .16 ? BundleMap : g.Open < .27 ? LooseMap : FlatMap;
+        bool squash = g.Open > 0 && g.Open < .1;
+        int n = m.Length, y = 0;
+        for (int r = n - 1; r >= 0; r--)
+        {
+            if (squash && (r == 12 || r == 7)) continue;
+            Map(dc, new[] { m[r] }, Q(g.Sway * r / n), -y * Cell - 1, g.ScarfKind, false);
+            y++;
+        }
+    }
+
+    // 盖在雪人上面、接住鼠标的区域
+    public static void DrawTouch(DrawingContext dc)
+    {
+        dc.DrawRectangle(Touch, null, new Rect(-18, -26, 36, 26));
+        dc.DrawRectangle(Touch, null, new Rect(-12, -50, 24, 24));
+    }
+
+    public static void DrawGlobe(DrawingContext dc, Globe g)
+    {
+        if (g.Bundle) { DrawBundle(dc, g); return; }
+        const int d = 18;
+        double x0 = -d, y0 = -8 - d * Cell + Cell;
+        for (int j = 0; j < d; j++)
+            for (int i = 0; i < d; i++)
+            {
+                if (!Inside(i, j, d, d)) continue;
+                bool edge = !Inside(i - 1, j, d, d) || !Inside(i + 1, j, d, d) || !Inside(i, j - 1, d, d) || !Inside(i, j + 1, d, d);
+                Brush c = edge ? Glass : j >= d - 4 ? Tone[j == d - 4 ? 0 : 1] : j > 8 ? Night2 : Night;
+                dc.DrawRectangle(c, null, new Rect(x0 + i * Cell, y0 + j * Cell, Cell, Cell));
+            }
+        for (int r = 0; r < MiniMan.Length; r++)
+            for (int c = 0; c < 5; c++)
+            {
+                char ch = MiniMan[r][c];
+                if (ch == '.') continue;
+                Brush b = ch == 'K' ? Pal['K'] : ch == 'R' ? Cloth[g.ScarfKind][2] : Tone[ch - 'a'];
+                dc.DrawRectangle(b, null, new Rect(-6 + c * Cell, y0 + (d - 3 - MiniMan.Length + r) * Cell, Cell, Cell));
+            }
+        for (int i = 0; i < 9; i++)                           // 球里的雪花
+        {
+            double a = i * 2.4 + g.Phase * .35, fall = (i * .37 + g.Phase * .12) % 1;
+            int fx = (int)(d / 2 + Math.Sin(a) * 6), fy = 2 + (int)(fall * (d - 6));
+            if (Inside(fx - 1, fy, d, d) && Inside(fx + 1, fy, d, d))
+                dc.DrawRectangle(White, null, new Rect(x0 + fx * Cell, y0 + fy * Cell, Cell, Cell));
+        }
+        dc.DrawRectangle(Shine, null, new Rect(x0 + 4 * Cell, y0 + 3 * Cell, 2 * Cell, Cell));
+        dc.DrawRectangle(Shine, null, new Rect(x0 + 3 * Cell, y0 + 4 * Cell, Cell, 2 * Cell));
+        dc.DrawRectangle(WoodLite, null, new Rect(-12, -8, 24, 2));
+        dc.DrawRectangle(Wood, null, new Rect(-14, -6, 28, 4));
+        dc.DrawRectangle(WoodDark, null, new Rect(-14, -2, 28, 2));
+    }
+
+    static void Deco(DrawingContext dc, SnowScene s, Item it, double x, double y)
+    {
+        double age = s.Age[(int)it];
+        if (age < 0) return;
+        Map(dc, MapOf(it, s), x, y - (age < .1 ? Cell : 0), s.ScarfKind, it == Item.TwigR);
+    }
+
+    // 像素圆：1 像素描边 + 白色 + 右下角一块阴影
+    static void DrawBall(DrawingContext dc, Ball b, double shake, double k, double melt)
+    {
+        int w = Math.Max(1, (int)Math.Round(b.R * (1 + melt * .4))), h = Math.Max(1, (int)Math.Round(b.R * k));
+        double x0 = Q(b.X + shake - w), y0 = Q((b.Y + b.R) * k) - h * Cell;
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                if (!Inside(i, j, w, h)) continue;
+                bool edge = !Inside(i - 1, j, w, h) || !Inside(i + 1, j, w, h) || !Inside(i, j - 1, w, h) || !Inside(i, j + 1, w, h);
+                double u = (i + .5) / w - .42, v = (j + .5) / h - .4;
+                Brush c = edge ? Tone[2] : u * u + v * v > .185 ? Tone[1] : Tone[0];
+                dc.DrawRectangle(c, null, new Rect(x0 + i * Cell, y0 + j * Cell, Cell, Cell));
+            }
+        if (!b.Rolling || w < 5) return;
+        for (int i = 0; i < 3; i++)                           // 滚动时能看出在转的小坑
+        {
+            double a = b.Angle + i * 2.1, r = w * .27;
+            int cx = (int)(w * .5 + Math.Cos(a) * r), cy = (int)(h * .5 + Math.Sin(a) * r);
+            dc.DrawRectangle(Tone[3], null, new Rect(x0 + cx * Cell, y0 + cy * Cell, Cell, Cell));
+        }
+    }
+
+    static bool Inside(int i, int j, int w, int h)
+    {
+        double u = (i + .5 - w / 2.0) / (w / 2.0 - .08), v = (j + .5 - h / 2.0) / (h / 2.0 - .08);
+        return u * u + v * v <= 1;
+    }
+}

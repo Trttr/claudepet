@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using W = System.Windows;
+using WI = System.Windows.Input;
+
+// 像素画笔：在一张小画布上画界面，再整数倍放大
+class Pix
+{
+    public static readonly Color Ink = C(0x3B2A26), Paper = C(0xFBF1E1), Card = C(0xF0DEC4), Edge = C(0xD9BF9C), Faint = C(0x9A7F6C),
+        Clay = C(0xD97757), Dark = C(0xB5593C), Light = C(0xF0A586), White = C(0xFFFDF8);
+    static readonly Font font = Pick();
+    public readonly Graphics G;
+
+    public Pix(Bitmap b) { G = Graphics.FromImage(b); G.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit; }
+
+    public static Color C(int rgb) { return Color.FromArgb(255, Color.FromArgb(rgb)); }
+
+    // 宋体在 12 像素时用的是一格一格画好的点阵字
+    static Font Pick()
+    {
+        foreach (string name in new[] { "SimSun", "NSimSun", "MS Gothic", "PMingLiU", "Tahoma" })
+        {
+            var f = new Font(name, 12, GraphicsUnit.Pixel);
+            if (f.Name == name) return f;
+        }
+        return new Font(FontFamily.GenericSansSerif, 12, GraphicsUnit.Pixel);
+    }
+
+    public void Fill(Color c, int x, int y, int w, int h) { using (var b = new SolidBrush(c)) G.FillRectangle(b, x, y, w, h); }
+
+    // 四个角缺一格的方块
+    public void Block(Color c, int x, int y, int w, int h) { Fill(c, x + 1, y, w - 2, h); Fill(c, x, y + 1, w, h - 2); }
+
+    public int Wide(string s) { return (int)Math.Ceiling(G.MeasureString(s, font, 1000, StringFormat.GenericTypographic).Width); }
+
+    public void Text(string s, Color c, int x, int y) { using (var b = new SolidBrush(c)) G.DrawString(s, font, b, x, y, StringFormat.GenericTypographic); }
+
+    public void Center(string s, Color c, Rectangle r) { Text(s, c, r.X + (r.Width - Wide(s) + 1) / 2, r.Y + (r.Height - 12) / 2); }
+
+    public void Map(string[] m, Color c, int x, int y)
+    {
+        for (int r = 0; r < m.Length; r++)
+            for (int i = 0; i < m[r].Length; i++) if (m[r][i] != '.') Fill(c, x + i, y + r, 1, 1);
+    }
+}
+
+// 能点的一块。Drag 是按住拖动（调色盘用）
+class Spot
+{
+    public Rectangle R;
+    public Action Click;
+    public Action<int, int> Drag;
+}
+
+abstract class PixelWindow : W.Window
+{
+    protected int Wide, High;
+    protected int Scale = 2;
+    protected double Dpi = 1;
+    readonly System.Windows.Controls.Image image = new System.Windows.Controls.Image();
+    readonly List<Spot> spots = new List<Spot>();
+    Point mouse = new Point(-1, -1);
+    Spot held;
+    public IntPtr Handle;
+
+    protected PixelWindow(string title, double dpi)
+    {
+        Dpi = dpi; Scale = Math.Max(2, (int)Math.Round(2 * dpi)); Title = title;
+        WindowStyle = W.WindowStyle.None; AllowsTransparency = true; Background = System.Windows.Media.Brushes.Transparent;
+        ResizeMode = W.ResizeMode.NoResize; WindowStartupLocation = W.WindowStartupLocation.Manual; Left = Top = -5000;
+        image.Stretch = System.Windows.Media.Stretch.Fill;
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+        Content = image;
+        Cursor = WI.Cursors.Arrow;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Handle = new WindowInteropHelper(this).Handle; }
+
+    protected abstract void Paint(Pix g);
+
+    public Bitmap Picture()
+    {
+        var b = new Bitmap(Wide, High, PixelFormat.Format32bppPArgb);
+        spots.Clear();
+        var g = new Pix(b);
+        using (g.G) Paint(g);
+        return b;
+    }
+
+    public void Redraw()
+    {
+        using (var b = Picture())
+        {
+            var d = b.LockBits(new Rectangle(0, 0, Wide, High), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            var small = BitmapSource.Create(Wide, High, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, d.Scan0, d.Stride * High, d.Stride);
+            b.UnlockBits(d);
+            image.Source = Art.Enlarge(small, Scale, 96 * Dpi);
+        }
+        Width = image.Width = Wide * Scale / Dpi; Height = image.Height = High * Scale / Dpi;
+    }
+
+    // ---------- 零件 ----------
+    protected Spot Hot(Rectangle r, Action click) { var s = new Spot { R = r, Click = click }; spots.Add(s); return s; }
+    protected bool Over(Rectangle r) { return r.Contains(mouse) && (held == null || held.R == r); }
+    protected bool Down(Rectangle r) { return held != null && held.R == r && r.Contains(mouse); }
+
+    protected void Button(Pix g, string text, int x, int y, int w, int h, bool on, Action click)
+    {
+        var r = new Rectangle(x, y, w, h);
+        bool over = on && Over(r), down = on && Down(r);
+        g.Block(on ? Pix.Ink : Pix.Edge, x, y, w, h);
+        g.Fill(!on ? Pix.Card : over ? Pix.Light : Pix.White, x + 1, y + 1, w - 2, h - 2);
+        if (on && !down) g.Fill(over ? Pix.Clay : Pix.Edge, x + 1, y + h - 3, w - 2, 2);
+        g.Center(text, on ? Pix.Ink : Pix.Edge, new Rectangle(x, y + (down ? 1 : 0), w, h - 2));
+        if (on) Hot(r, click);
+    }
+
+    // ---------- 鼠标 ----------
+    Point At(WI.MouseEventArgs e) { var p = e.GetPosition(this); return new Point((int)Math.Floor(p.X * Dpi / Scale), (int)Math.Floor(p.Y * Dpi / Scale)); }
+
+    Spot Hit(Point p) { for (int i = spots.Count - 1; i >= 0; i--) if (spots[i].R.Contains(p)) return spots[i]; return null; }
+
+    protected override void OnMouseMove(WI.MouseEventArgs e)
+    {
+        var was = Hit(mouse);
+        mouse = At(e);
+        if (held != null && held.Drag != null) { Pull(held); Redraw(); return; }
+        var now = Hit(mouse);
+        if ((was == null ? Rectangle.Empty : was.R) != (now == null ? Rectangle.Empty : now.R)) Redraw();
+        Cursor = now != null ? WI.Cursors.Hand : WI.Cursors.Arrow;
+    }
+
+    void Pull(Spot s) { s.Drag(Math.Max(0, Math.Min(s.R.Width - 1, mouse.X - s.R.X)), Math.Max(0, Math.Min(s.R.Height - 1, mouse.Y - s.R.Y))); }
+
+    protected override void OnMouseLeave(WI.MouseEventArgs e) { if (held == null) { mouse = new Point(-1, -1); Redraw(); } }
+
+    protected override void OnMouseLeftButtonDown(WI.MouseButtonEventArgs e)
+    {
+        mouse = At(e);
+        held = Hit(mouse);
+        if (held == null) { Grip(mouse); return; }
+        CaptureMouse();
+        if (held.Drag != null) Pull(held);
+        Redraw();
+    }
+
+    protected override void OnMouseLeftButtonUp(WI.MouseButtonEventArgs e)
+    {
+        var s = held; held = null;
+        ReleaseMouseCapture();
+        mouse = At(e);
+        if (s != null && s.R.Contains(mouse) && s.Click != null) s.Click();
+        if (s != null) Released();
+        if (IsLoaded) Redraw();
+    }
+
+    protected virtual void Grip(Point p) { }                 // 按在空白处
+    protected virtual void Released() { }
+
+    protected override void OnKeyDown(WI.KeyEventArgs e) { if (e.Key == WI.Key.Escape) Close(); }
+
+    public void MoveTo(int x, int y) { Native.SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010); }
+}

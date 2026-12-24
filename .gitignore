@@ -1,0 +1,6 @@
+# built files (download them from Releases)
+*.exe
+*.zip
+
+# your own choices, written by the program
+settings.txt

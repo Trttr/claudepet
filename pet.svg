@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 48 32" role="img" aria-labelledby="title">
+  <title id="title">Clawd — Core sprite</title>
+  <g id="clawd" fill="#d97757" shape-rendering="crispEdges">
+    <g id="body">
+      <rect x="8" y="0" width="32" height="24"/>
+    </g>
+    <g id="arm-left">
+      <rect x="0" y="8" width="8" height="8"/>
+    </g>
+    <g id="arm-right">
+      <rect x="40" y="8" width="8" height="8"/>
+    </g>
+    <g id="foot-1">
+      <rect x="8" y="24" width="4" height="8"/>
+    </g>
+    <g id="foot-2">
+      <rect x="16" y="24" width="4" height="8"/>
+    </g>
+    <g id="foot-3">
+      <rect x="28" y="24" width="4" height="8"/>
+    </g>
+    <g id="foot-4">
+      <rect x="36" y="24" width="4" height="8"/>
+    </g>
+    <g id="eyes" fill="#201916">
+      <rect id="eye-left" x="12" y="4" width="4" height="4"/>
+      <rect id="eye-right" x="32" y="4" width="4" height="4"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,376 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Media.Imaging;
+using W = System.Windows;
+using WF = System.Windows.Forms;
+using Tint = System.Windows.Media.Color;
+
+// 用户的选择，和界面能对桌宠做的事
+class Choices
+{
+    public int Size = 2, Hat;
+    public bool Remind = true, Tune = true, Calm;
+    public Tint Phones = Tint.FromRgb(0xF0, 0xDF, 0xC2);
+    public int From = 23 * 60, To = 5 * 60;                   // 早睡提醒的时间段，从零点起多少分钟，可以跨过半夜
+    public bool TwoScreens;
+    public Func<string, bool> Can = s => true;
+    public Action<string> Do = s => { };
+    public Action<string> Changed = s => { };
+
+    public bool Late(DateTime now)
+    {
+        int m = now.Hour * 60 + now.Minute;
+        return Remind && (From < To ? m >= From && m < To : m >= From || m < To);
+    }
+
+    static int Minutes(string name, int otherwise)
+    {
+        int m = Settings.GetInt(name, otherwise);
+        return m >= 0 && m < 1440 ? m : otherwise;
+    }
+
+    public void Load()
+    {
+        Size = Math.Max(1, Math.Min(4, Settings.GetInt("size", Size)));
+        Hat = Math.Max(-1, Math.Min(2, Settings.GetInt("hat", Hat)));
+        Remind = Settings.GetInt("remind", 1) != 0; Tune = Settings.GetInt("tune", 1) != 0; Calm = Settings.GetInt("calm", 0) != 0;
+        From = Minutes("from", From); To = Minutes("to", To);
+        if (From == To) { From = 23 * 60; To = 5 * 60; }
+        Phones = Settings.GetColor("phones", Phones);
+        string lang = Settings.Get("lang", Words.Lang);
+        Words.Lang = lang == "en" ? "en" : "zh";
+    }
+
+    public void Save(string name)
+    {
+        switch (name)
+        {
+            case "size": Settings.Set(name, Size.ToString()); break;
+            case "hat": Settings.Set(name, Hat.ToString()); break;
+            case "remind": Settings.Set(name, Remind ? "1" : "0"); break;
+            case "from": Settings.Set(name, From.ToString()); break;
+            case "to": Settings.Set(name, To.ToString()); break;
+            case "tune": Settings.Set(name, Tune ? "1" : "0"); break;
+            case "calm": Settings.Set(name, Calm ? "1" : "0"); break;
+            case "phones": Settings.Set(name, Phones); break;
+            case "lang": Settings.Set(name, Words.Lang); break;
+        }
+    }
+}
+
+// 右键菜单：设置、语言、退出
+class PixelMenu : PixelWindow
+{
+    static readonly string[] Gear = { "...##....", ".#.##.#..", "..####...", "###..###.", "###..###.", "..####...", ".#.##.#..", "...##...." };
+    static readonly string[] Globe = { "..####...", ".#.##.#..", "#..##..#.", "########.", "#..##..#.", "########.", ".#.##.#..", "..####..." };
+    static readonly string[] Door = { "######...", "#....#...", "#....#.#.", "#......##", "#....#.#.", "#....#...", "######..." };
+    static readonly string[] Right = { "#...", "##..", "###.", "##..", "#..." };
+    static readonly string[] Below = { "#####", ".###.", "..#.." };
+    static readonly string[] Tick = { "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...." };
+    readonly Action settings, quit, relabel;
+    readonly Point at;
+    bool open, closing;
+
+    public PixelMenu(double dpi, Point at, Action settings, Action relabel, Action quit) : base("claudepet menu", dpi)
+    {
+        this.at = at; this.settings = settings; this.relabel = relabel; this.quit = quit;
+        ShowInTaskbar = false; Topmost = true;
+        Wide = 92; High = 66;
+    }
+
+    public bool Unfolded { set { open = value; High = open ? 102 : 66; } }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Native.SetWindowLong(Handle, -20, Native.GetWindowLong(Handle, -20) | 0x80);
+        Place();
+    }
+
+    // 贴着鼠标，放不下就往上、往左挪
+    void Place()
+    {
+        Redraw();
+        var a = WF.Screen.FromPoint(at).WorkingArea;
+        int w = Wide * Scale, h = High * Scale;
+        MoveTo(Math.Max(a.Left, at.X + w > a.Right ? at.X - w : at.X), Math.Max(a.Top, Math.Min(at.Y, a.Bottom - h)));
+    }
+
+    protected override void Paint(Pix g)
+    {
+        g.Block(Pix.Ink, 0, 0, Wide, High);
+        g.Fill(Pix.Paper, 1, 1, Wide - 2, High - 2);
+        int y = 3;
+        Row(g, Gear, Words.T("设置"), ref y, () => { Shut(); settings(); });
+        Row(g, Globe, Words.T("语言"), ref y, () => { Unfolded = !open; Place(); });
+        g.Map(open ? Below : Right, Pix.Faint, Wide - 12, y - 12);
+        if (open)
+        {
+            Pick(g, "简体中文", "zh", ref y);
+            Pick(g, "English", "en", ref y);
+        }
+        Row(g, Door, Words.T("退出"), ref y, () => { Shut(); quit(); });
+    }
+
+    void Row(Pix g, string[] icon, string text, ref int y, Action click)
+    {
+        var r = new Rectangle(3, y, Wide - 6, 20);
+        bool over = Over(r);
+        if (over) g.Block(Pix.Clay, r.X, r.Y, r.Width, r.Height);
+        g.Map(icon, over ? Pix.White : Pix.Dark, r.X + 6, r.Y + (20 - icon.Length) / 2);
+        g.Text(text, over ? Pix.White : Pix.Ink, r.X + 21, r.Y + 4);
+        Hot(r, click);
+        y += 20;
+    }
+
+    void Pick(Pix g, string text, string lang, ref int y)
+    {
+        var r = new Rectangle(3, y, Wide - 6, 18);
+        bool over = Over(r);
+        g.Fill(over ? Pix.Light : Pix.Card, r.X, r.Y, r.Width, r.Height);
+        g.Text(text, Pix.Ink, r.X + 21, r.Y + 3);
+        if (Words.Lang == lang) g.Map(Tick, Pix.Dark, r.X + 8, r.Y + 6);
+        Hot(r, () => { Words.Lang = lang; relabel(); });
+        y += 18;
+    }
+
+    public void Shut() { if (closing) return; closing = true; Close(); }
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { closing = true; base.OnClosing(e); }
+    protected override void OnDeactivated(EventArgs e) { base.OnDeactivated(e); Shut(); }
+}
+
+// 设置窗口
+class PixelPanel : PixelWindow
+{
+    static readonly string[] Face = { "############", "############", "##.######.##", "##.######.##", "############", "############", ".#.#....#.#.", ".#.#....#.#." };
+    static readonly string[] Cross = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
+    static readonly int[] Shades = { 0xF0DFC2, 0xF2B632, 0xF0607F, 0x74D0AC, 0x559CE4, 0xA98BE0, 0x4A4F63 };
+    static readonly int[] Hats = { 0x2C66AE, 0xCF4058, 0x35997C };
+    readonly Choices my;
+    readonly Sprite sprite;
+    readonly Pet doll = new Pet(1);
+    double hue, sat, val;
+    string dirty;
+    public int Tab;
+
+    public PixelPanel(double dpi, Choices my, Sprite sprite) : base("claudepet " + Words.T("设置"), dpi)
+    {
+        this.my = my; this.sprite = sprite;
+        Wide = 250; High = 216;
+        doll.SetZones(new List<Zone> { new Zone { L = -500, R = 500, Top = -900, Floor = 0 } });
+        doll.Update(1 / 60.0);
+        FromColor(my.Phones);
+    }
+
+    public void Open()
+    {
+        Show();
+        var a = WF.Screen.FromPoint(WF.Cursor.Position).WorkingArea;
+        MoveTo(a.Left + (a.Width - Wide * Scale) / 2, a.Top + (a.Height - High * Scale) / 2);
+        Activate();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Redraw(); }
+
+    public void Relabel() { Title = "claudepet " + Words.T("设置"); Redraw(); }
+
+    protected override void Grip(Point p) { if (p.Y < 20) DragMove(); }
+
+    protected override void Paint(Pix g)
+    {
+        g.Block(Pix.Ink, 0, 0, Wide, High);
+        g.Fill(Pix.Paper, 1, 1, Wide - 2, High - 2);
+        g.Fill(Pix.Clay, 1, 1, Wide - 2, 18);
+        g.Fill(Pix.Light, 1, 1, Wide - 2, 1); g.Fill(Pix.Dark, 1, 17, Wide - 2, 2); g.Fill(Pix.Ink, 1, 19, Wide - 2, 1);
+        g.Map(Face, Pix.White, 7, 5);
+        g.Text(Words.T("设置"), Pix.White, 25, 3);
+        var x = new Rectangle(Wide - 18, 3, 14, 13);
+        if (Over(x)) g.Block(Pix.Dark, x.X, x.Y, x.Width, x.Height);
+        g.Map(Cross, Pix.White, x.X + 5, x.Y + 4);
+        Hot(x, Close);
+
+        var tabs = new[] { "动作", "外观", "习惯" };
+        for (int i = 0; i < 3; i++)
+        {
+            int n = i;
+            var r = new Rectangle(8 + i * 79, 25, 76, 18);
+            bool me = Tab == i;
+            g.Block(me ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+            g.Fill(me ? Pix.Clay : Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+            g.Center(Words.T(tabs[i]), me ? Pix.White : Pix.Ink, r);
+            Hot(r, () => Tab = n);
+        }
+        if (Tab == 0) Actions(g); else if (Tab == 1) Looks(g); else Habits(g);
+    }
+
+    void Actions(Pix g)
+    {
+        g.Text(Words.T("让它去做"), Pix.Faint, 9, 50);
+        var list = new List<string[]> {
+            new[] { "堆雪人", "snow" }, new[] { "去散步", "walk" }, new[] { "爬窗口", "climb" }, new[] { "滑雪橇", "skate" }, new[] { "跳一跳", "jump" },
+            new[] { "打招呼", "wave" }, new[] { "睡一会儿", "sleep" }, new[] { "拔时间", "clock" }, new[] { "听歌", "listen" }, new[] { "写代码", "code" } };
+        if (my.TwoScreens) list.Add(new[] { "去另一屏", "cross" });
+        Grid(g, list, 65);
+        g.Text(Words.T("雪人"), Pix.Faint, 9, 167);
+        Grid(g, new List<string[]> { new[] { "融化", "melt" }, new[] { "打包", "pack" }, new[] { "展开", "unpack" } }, 182);
+    }
+
+    void Grid(Pix g, List<string[]> list, int top)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            string what = list[i][1];
+            Button(g, Words.T(list[i][0]), 8 + i % 3 * 79, top + i / 3 * 24, 76, 21, my.Can(what), () => my.Do(what));
+        }
+    }
+
+    void Looks(Pix g)
+    {
+        g.Block(Pix.Ink, 8, 49, 84, 80);
+        g.Fill(Pix.C(0x8FA3B5), 9, 50, 82, 78); g.Fill(Pix.C(0x7C90A3), 9, 116, 82, 12);
+        doll.Hat = my.Hat; doll.Phones = 1;
+        var small = new RenderTargetBitmap(40, 38, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        Art.Render(small, 40, 66, d => Art.DrawPet(d, sprite, doll));
+        var p = new int[40 * 38];
+        small.CopyPixels(p, 160, 0);
+        for (int i = 0; i < p.Length; i++) if (p[i] != 0) g.Fill(Color.FromArgb(p[i]), 10 + i % 40 * 2, 54 + i / 40 * 2, 2, 2);
+
+        g.Text(Words.T("大小"), Pix.Faint, 101, 50);
+        var names = new[] { "迷你", "小", "中", "大" };
+        for (int i = 0; i < 4; i++)
+        {
+            int n = i + 1;
+            var r = new Rectangle(100 + i * 36, 65, 33, 19);
+            Choice(g, r, my.Size == n, () => { my.Size = n; Set("size"); });
+            g.Center(Words.T(names[i]), my.Size == n ? Pix.White : Pix.Ink, r);
+        }
+        g.Text(Words.T("帽子"), Pix.Faint, 101, 92);
+        for (int i = 0; i < 4; i++)
+        {
+            int n = i == 3 ? -1 : i;
+            var r = new Rectangle(100 + i * 36, 107, 33, 19);
+            Choice(g, r, my.Hat == n, () => { my.Hat = n; Set("hat"); });
+            if (n < 0) g.Map(Cross, my.Hat == n ? Pix.White : Pix.Faint, r.X + 14, r.Y + 7);
+            else { g.Fill(Pix.Ink, r.X + 8, r.Y + 4, 17, 11); g.Fill(Pix.C(Hats[n]), r.X + 9, r.Y + 5, 15, 9); }
+        }
+
+        g.Text(Words.T("耳机颜色"), Pix.Faint, 9, 135);
+        for (int i = 0; i < Shades.Length; i++)
+        {
+            Color c = Pix.C(Shades[i]);
+            var r = new Rectangle(82 + i * 23, 133, 20, 16);
+            bool me = my.Phones.R == c.R && my.Phones.G == c.G && my.Phones.B == c.B;
+            g.Block(me ? Pix.Ink : Over(r) ? Pix.Clay : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+            g.Fill(me ? Pix.White : Pix.Paper, r.X + 1, r.Y + 1, 18, 14);
+            g.Fill(c, r.X + 3, r.Y + 3, 14, 10);
+            Hot(r, () => { my.Phones = Tint.FromRgb(c.R, c.G, c.B); FromColor(my.Phones); Set("phones"); });
+        }
+
+        // 自定义：左边选深浅，右边选颜色
+        g.Text(Words.T("自定义"), Pix.Faint, 9, 154);
+        const int n1 = 26, n2 = 6, k = 6;
+        var box = new Rectangle(82, 154, n1 * k, n2 * k);
+        g.Block(Pix.Ink, box.X - 1, box.Y - 1, box.Width + 2, box.Height + 2);
+        for (int i = 0; i < n1; i++)
+            for (int j = 0; j < n2; j++) g.Fill(Hsv(hue, i / (n1 - 1.0), 1 - j / (n2 - 1.0) * .9), box.X + i * k, box.Y + j * k, k, k);
+        Mark(g, box.X + (int)Math.Round(sat * (n1 - 1)) * k, box.Y + (int)Math.Round((1 - val) / .9 * (n2 - 1)) * k, k, k);
+        Hot(box, null).Drag = (x, y) => { sat = x / k / (n1 - 1.0); val = 1 - y / k / (n2 - 1.0) * .9; Mixed(); };
+
+        var bar = new Rectangle(82, 196, n1 * k, 10);
+        g.Block(Pix.Ink, bar.X - 1, bar.Y - 1, bar.Width + 2, bar.Height + 2);
+        for (int i = 0; i < n1; i++) g.Fill(Hsv(i * 360.0 / n1, .8, 1), bar.X + i * k, bar.Y, k, bar.Height);
+        Mark(g, bar.X + (int)Math.Round(hue / 360 * n1) % n1 * k, bar.Y, k, bar.Height);
+        Hot(bar, null).Drag = (x, y) => { hue = x / k * 360.0 / n1; if (sat < .1) sat = .6; if (val < .2) val = .9; Mixed(); };
+        g.Block(Pix.Ink, 9, 172, 34, 34);
+        g.Fill(Color.FromArgb(my.Phones.R, my.Phones.G, my.Phones.B), 10, 173, 32, 32);
+    }
+
+    static void Mark(Pix g, int x, int y, int w, int h)
+    {
+        g.Fill(Pix.Ink, x - 2, y - 2, w + 4, 1); g.Fill(Pix.Ink, x - 2, y + h + 1, w + 4, 1); g.Fill(Pix.Ink, x - 2, y - 2, 1, h + 4); g.Fill(Pix.Ink, x + w + 1, y - 2, 1, h + 4);
+        g.Fill(Pix.White, x - 1, y - 1, w + 2, 1); g.Fill(Pix.White, x - 1, y + h, w + 2, 1); g.Fill(Pix.White, x - 1, y - 1, 1, h + 2); g.Fill(Pix.White, x + w, y - 1, 1, h + 2);
+    }
+
+    void Choice(Pix g, Rectangle r, bool me, Action click)
+    {
+        g.Block(me ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+        g.Fill(me ? Pix.Clay : Over(r) ? Pix.Card : Pix.White, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+        Hot(r, click);
+    }
+
+    void Habits(Pix g)
+    {
+        int more = my.Remind ? 22 : 0;                        // 打开时多一行：从几点到几点
+        Toggle(g, 50, "早睡提醒", my.Remind, () => { my.Remind = !my.Remind; Set("remind"); }, more);
+        if (my.Remind)
+        {
+            int x = Clock(g, 16, 73, "从", my.From, by => { my.From = Turn(my.From, by, my.To); Set("from"); });
+            Clock(g, x + 10, 73, "到", my.To, by => { my.To = Turn(my.To, by, my.From); Set("to"); });
+        }
+        Toggle(g, 80 + more, "跟听音乐", my.Tune, () => { my.Tune = !my.Tune; Set("tune"); });
+        Toggle(g, 110 + more, "不乱走", my.Calm, () => { my.Calm = !my.Calm; Set("calm"); });
+    }
+
+    // 每点一下半小时，转一圈回来；跳过和另一头一样的时间
+    static int Turn(int now, int by, int other)
+    {
+        do now = (now + by * 30 + 1440) % 1440; while (now == other);
+        return now;
+    }
+
+    static readonly string[] Less = { "..#", ".##", "###", ".##", "..#" }, More = { "#..", "##.", "###", "##.", "#.." };
+
+    // 「从 < 23:00 >」，返回右边界
+    int Clock(Pix g, int x, int y, string label, int minutes, Action<int> turn)
+    {
+        string s = Words.T(label);
+        g.Text(s, Pix.Faint, x, y + 3);
+        x += g.Wide(s) + 5;
+        g.Block(Pix.Ink, x, y, 66, 18);
+        g.Fill(Pix.Paper, x + 1, y + 1, 64, 16);
+        g.Center(string.Format("{0:00}:{1:00}", minutes / 60, minutes % 60), Pix.Ink, new Rectangle(x, y, 66, 18));
+        for (int i = 0; i < 2; i++)
+        {
+            int by = i * 2 - 1;
+            var r = new Rectangle(x + 1 + i * 49, y + 1, 15, 16);
+            g.Fill(Over(r) ? Pix.Clay : Pix.Card, r.X, r.Y, r.Width, r.Height);
+            g.Map(i == 0 ? Less : More, Over(r) ? Pix.White : Pix.Dark, r.X + 6, r.Y + 6);
+            Hot(r, () => turn(by));
+        }
+        return x + 66;
+    }
+
+    void Toggle(Pix g, int y, string name, bool on, Action click, int more = 0)
+    {
+        var r = new Rectangle(8, y, Wide - 16, 26 + more);
+        g.Block(Over(r) ? Pix.Clay : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+        g.Fill(Pix.White, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+        g.Text(Words.T(name), Pix.Ink, r.X + 8, r.Y + 7);
+        int sx = r.Right - 32, sy = r.Y + 6;
+        g.Block(Pix.Ink, sx, sy, 25, 13);
+        g.Fill(on ? Pix.Clay : Pix.Edge, sx + 1, sy + 1, 23, 11);
+        g.Block(Pix.Ink, on ? sx + 12 : sx, sy, 13, 13);
+        g.Fill(Pix.White, (on ? sx + 12 : sx) + 1, sy + 1, 11, 11);
+        Hot(r, click);
+    }
+
+    void Set(string name) { my.Changed(name); dirty = name; }
+    void Mixed() { Color c = Hsv(hue, sat, val); my.Phones = Tint.FromRgb(c.R, c.G, c.B); Set("phones"); }
+    protected override void Released() { if (dirty != null) my.Save(dirty); dirty = null; }      // 松手才存，拖的时候不反复写文件
+
+    void FromColor(Tint t)
+    {
+        Color c = Color.FromArgb(t.R, t.G, t.B);
+        int max = Math.Max(c.R, Math.Max(c.G, c.B)), min = Math.Min(c.R, Math.Min(c.G, c.B));
+        hue = c.GetHue(); sat = max == 0 ? 0 : 1 - (double)min / max; val = Math.Max(.1, max / 255.0);
+    }
+
+    static Color Hsv(double h, double s, double v)
+    {
+        double f = h / 60 % 6; int i = (int)f; f -= i;
+        double p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+        double r = i == 0 || i == 5 ? v : i == 1 ? q : i == 4 ? t : p, g = i == 1 || i == 2 ? v : i == 0 ? t : i == 3 ? q : p, b = i == 3 || i == 4 ? v : i == 2 ? t : i == 5 ? q : p;
+        return Color.FromArgb((int)(r * 255), (int)(g * 255), (int)(b * 255));
+    }
+}
