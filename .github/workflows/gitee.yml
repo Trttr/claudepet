@@ -1,0 +1,76 @@
+# Copies the code and the releases to https://gitee.com/Trttr/brickpet
+name: Gitee
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to copy, such as v1.4.2 (empty copies the code only)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitee
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      API: https://gitee.com/api/v5/repos/Trttr/brickpet
+    steps:
+      - name: Code
+        run: |
+          git clone -q --bare "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config credential.helper '!f() { echo username=Trttr; echo "password=$GITEE_TOKEN"; }; f'
+          for i in 1 2 3 4; do
+            timeout 120 git push https://gitee.com/Trttr/brickpet.git main:main --tags && exit 0
+            sleep 15
+          done
+          exit 1
+
+      - name: Release
+        if: env.TAG != ''
+        run: |
+          mkdir files && gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D files
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > body.md
+          name=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json name -q .name)
+          ask() { curl -sS --fail-with-body --connect-timeout 20 -m 180 -H "Authorization: Bearer $GITEE_TOKEN" "$@"; }
+
+          # Running it again only adds what is missing
+          find_id() { ask "$API/releases/tags/$TAG" | jq -r '.id // empty' 2>/dev/null || true; }
+          id=$(find_id)
+          for i in 1 2 3; do
+            [ -n "$id" ] && break
+            ask --form-string "tag_name=$TAG" --form-string "name=$name" --form-string "body=$(cat body.md)" \
+                --form-string "target_commitish=main" --form-string "prerelease=false" "$API/releases" | jq -r '.id // .message' || true
+            sleep 5
+            id=$(find_id)
+          done
+          [ -n "$id" ] || { echo "The release could not be created"; exit 1; }
+
+          has() { ask "$API/releases/$id/attach_files" | jq -e --arg n "$1" 'any(.[]; .name == $n)' > /dev/null; }
+          for f in files/*; do
+            n=$(basename "$f")
+            for i in 1 2 3; do
+              has "$n" && break
+              ask -F "file=@$f" "$API/releases/$id/attach_files" | jq -r '.name // .message' || true
+              sleep 5
+            done
+          done
+
+          # What people download has to be the same file
+          for f in files/*; do
+            n=$(basename "$f")
+            curl -sSL --retry 5 --retry-all-errors -m 180 -o check "https://gitee.com/Trttr/brickpet/releases/download/$TAG/$n"
+            cmp "$f" check && echo "$n is the same"
+          done
