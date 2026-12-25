@@ -1819,7 +1819,7 @@ class Pet
         else if ((farX - x) * rubDir >= Stroke) { rubDir = -rubDir; farX = x; rubs++; sinceRub = 0; }
     }
 
-    // 被摸头：眯着眼往手上靠，摸久了整个人化下去；手停了就抬头找
+    // 被摸头：眯着眼迎上去，摸久了整个人化下去；手停了就抬头找
     IEnumerable<int> Stroked()
     {
         Fond = true;
@@ -1831,9 +1831,9 @@ class Pet
             {
                 held += dt; k = Math.Min(1, k + dt * 4);
                 double side = Math.Max(-1, Math.Min(1, (CursorX - X) / 13)), melt = Smooth(Math.Max(0, Math.Min(1, (held - 3.5) / 2.5)));
-                lean = Ease(lean, side, 13);                  // 头跟着手走，慢半拍
+                lean = Ease(lean, side, 13);                  // 脸跟着手走，慢半拍
                 press = Ease(press, Math.Min(1, Math.Abs(handV) / 160), 10);
-                Tilt = tTilt = 2.4 * lean * k; tTurn = lean * .5;
+                tTilt = 0; tTurn = lean * 1.1;              // 身子不歪，只有脸跟着手转一点
                 tSink = -2 + 6 * melt;                        // 先踮起来迎上去，舒服久了就软下来
                 Nod = Ease(Nod, k * 2.6 * press * (1 - Math.Abs(side) * .8), 16);        // 手经过头顶时轻轻压下去一点
                 pomPull = Math.Max(-4, Math.Min(4, handV * .02));
