@@ -7,30 +7,37 @@ class Log
 {
     public Version V;
     public string Day = "";
-    public string[] Zh, En;
+    public string[] Zh, En, Joke = { "", "" };                // Joke：最下面一句小字的玩笑话，中文、英文
     public bool Fresh;                                        // 有这个版本，但还没更新
+    public string Fun { get { return Joke[Words.Lang == "en" ? 1 : 0]; } }
     public string[] Lines { get { return Words.Lang == "en" ? En : Zh; } }
 
     // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
         new Log { V = new Version(1, 4, 1), Zh = new[] {
             "新增更新日志。", "优化性能，修复了一些小问题。" }, En = new[] {
-            "Added a changelog.", "Better performance and minor fixes." } },
+            "Added a changelog.", "Better performance and minor fixes." },
+            Joke = new[] { "另外，开发者今晚吃的是寿司。", "Also, the developer had sushi tonight." } },
         new Log { V = new Version(1, 4, 0), Day = "2026.12.25", Zh = new[] {
             "新增图鉴，记录钓到过的鱼。", "新增 19 种鱼，共 39 种。", "写代码会思考，构建有成功也有失败。", "优化钓鱼的动作和节奏。", "界面语言默认跟随系统。" }, En = new[] {
-            "Added a fish log.", "19 more kinds of fish, 39 in total.", "Coding builds can now pass or fail.", "Improved fishing animations and timing.", "The language follows Windows by default." } },
+            "Added a fish log.", "19 more kinds of fish, 39 in total.", "Coding builds can now pass or fail.", "Improved fishing animations and timing.", "The language follows Windows by default." },
+            Joke = new[] { "修复了可能会被修复的问题。", "Fixed problems that might get fixed." } },
         new Log { V = new Version(1, 3, 0), Day = "2026.12.25", Zh = new[] {
             "有新版本时，宠物会收到一封信。", "新的钓鱼姿势，钓到后会举起展示。" }, En = new[] {
-            "A letter arrives when there is an update.", "New fishing poses." } },
+            "A letter arrives when there is an update.", "New fishing poses." },
+            Joke = new[] { "信是风送的，省了邮费。", "The wind delivers the letters. No postage needed." } },
         new Log { V = new Version(1, 2, 0), Day = "2026.12.25", Zh = new[] {
             "新增钓鱼，共 20 种鱼。" }, En = new[] {
-            "Added fishing, with 20 kinds of fish." } },
+            "Added fishing, with 20 kinds of fish." },
+            Joke = new[] { "没有鱼参与本次测试。", "No fish took part in testing." } },
         new Log { V = new Version(1, 1, 0), Day = "2026.12.25", Zh = new[] {
             "新增检查更新和一键更新。", "新增开机启动。", "英文和数字换用新的像素字体。", "修复多显示器的一些问题。" }, En = new[] {
-            "Added update check and one-click update.", "Added an option to start with Windows.", "New pixel font for English text and numbers.", "Fixed some problems with multiple monitors." } },
+            "Added update check and one-click update.", "Added an option to start with Windows.", "New pixel font for English text and numbers.", "Fixed some problems with multiple monitors." },
+            Joke = new[] { "从这一版开始可以自动更新，除了更新到这一版。", "You can now update to any version except this one." } },
         new Log { V = new Version(1, 0, 0), Day = "2026.12.24", Zh = new[] {
             "第一个版本。" }, En = new[] {
-            "First release." } } };
+            "First release." },
+            Joke = new[] { "没有修复任何问题，因为之前没有问题。", "No bugs fixed, because there were none before." } } };
 
     // 从新到旧。比现在新的只有 GitHub 上那一个
     public static List<Log> Pages()
@@ -45,21 +52,24 @@ class Log
         return list;
     }
 
-    // 发布说明的写法：先英文，一行 ---，再中文，每条以 - 开头。缺哪种就用另一种
+    // 发布说明的写法：先英文，一行 ---，再中文，每条以 - 开头，玩笑话以 > 开头。缺哪种就用另一种
     public static Log Read(string text)
     {
         var both = new[] { new List<string>(), new List<string>() };
+        var fun = new[] { "", "" };
         int now = 0;
         foreach (string line in (text ?? "").Split('\n'))
         {
             string s = line.Trim();
             if (s == "---") { now = 1; continue; }
+            if (s.StartsWith("> ")) fun[now] = s.Length > 62 ? s.Substring(2, 60) + "..." : s.Substring(2);
             if (!s.StartsWith("- ") || both[now].Count >= 12) continue;
             s = s.Substring(2).Replace("`", "").Replace("**", "").Trim();
             if (s != "") both[now].Add(s.Length > 240 ? s.Substring(0, 240) + "..." : s);
         }
         if (both[0].Count + both[1].Count == 0) return null;
-        return new Log { En = both[both[0].Count > 0 ? 0 : 1].ToArray(), Zh = both[both[1].Count > 0 ? 1 : 0].ToArray() };
+        return new Log { En = both[both[0].Count > 0 ? 0 : 1].ToArray(), Zh = both[both[1].Count > 0 ? 1 : 0].ToArray(),
+                         Joke = new[] { fun[1] != "" ? fun[1] : fun[0], fun[0] != "" ? fun[0] : fun[1] } };
     }
 }
 
@@ -81,7 +91,7 @@ class PixelLog : PixelPage
         using (var b = new Bitmap(1, 1))
         {
             var g = new Pix(b);
-            using (g.G) foreach (var l in pages) High = Math.Max(High, Draw(g, l, false) + 8);
+            using (g.G) foreach (var l in pages) High = Math.Max(High, Draw(g, l, false) + 24);
         }
     }
 
@@ -102,6 +112,9 @@ class PixelLog : PixelPage
         Button(g, "<", Wide - 54, 25, 21, 19, page > 0, () => page--);
         Button(g, ">", Wide - 29, 25, 21, 19, page < pages.Count - 1, () => page++);
         Draw(g, l, true);
+        if (l.Fun == "") return;
+        g.Fill(Pix.Edge, 8, High - 21, Wide - 16, 1);
+        Small(l.Fun, Pix.Faint, 10, High - 15);
     }
 
     // 返回最下面到哪了
