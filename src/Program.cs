@@ -133,6 +133,7 @@ class Program
     PixelMenu menu;
     PixelPanel panel;
     PixelBook book;
+    PixelLog log;
     readonly Choices my = new Choices();
 
     const double Frame = 1 / 12.0;                  // 像素动画：每秒 12 帧
@@ -257,7 +258,7 @@ class Program
     {
         Action<Action> here = a => petWin.Dispatcher.BeginInvoke(a);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次；没连上就过十分钟再试
-        Updates.Changed = () => here(() => { if (Updates.Now == Updates.Is.Failed) t.Interval = TimeSpan.FromMinutes(10); pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); });
+        Updates.Changed = () => here(() => { if (Updates.Now == Updates.Is.Failed) t.Interval = TimeSpan.FromMinutes(10); pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); if (log != null) log.Again(); });
         Updates.Restart = () => here(() => { tray.Visible = false; Application.Current.Shutdown(); });
         Updates.Tidy();
         Startup.Follow();
@@ -508,6 +509,7 @@ class Program
             if (what == "pack") pet.Pack();
             else if (what == "unpack") pet.Unpack();
             else if (what == "melt") { if (pet.Building) pet.Interrupt(); else if (pet.Scene != null) pet.Scene.StartMelt(); }
+            else if (what == "log") ShowLog();
             else if (what == "update") { if (Updates.Now == Updates.Is.Found) Updates.Install(); else Updates.Check(); }
             else pet.Do(what);
         };
@@ -543,7 +545,7 @@ class Program
     {
         if (menu != null) menu.Shut();
         var m = menu = new PixelMenu(dpi, WF.Cursor.Position, ShowPanel, ShowBook,
-            () => { my.Save("lang"); if (panel != null) panel.Relabel(); if (book != null) book.Relabel(); },
+            () => { my.Save("lang"); if (panel != null) panel.Relabel(); if (book != null) book.Relabel(); if (log != null) log.Relabel(); },
             () => { tray.Visible = false; Application.Current.Shutdown(); });
         m.Closed += (s, e) => { if (menu == m) menu = null; };
         m.Show();
@@ -557,6 +559,14 @@ class Program
         book = new PixelBook(dpi);
         book.Closed += (s, e) => book = null;
         book.Open();
+    }
+
+    void ShowLog()
+    {
+        if (log != null) { log.Activate(); return; }
+        log = new PixelLog(dpi);
+        log.Closed += (s, e) => log = null;
+        log.Open();
     }
 
     void ShowPanel()

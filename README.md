@@ -90,6 +90,8 @@ Settings and the fish log are saved in `settings.txt` next to the program.
 
 The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **Habits** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
 
+**Changelog** in the same place lists the changes in each version, including a new version before it is installed.
+
 <img src="docs/update.gif" width="840" alt="The wind blows a letter to the pet, which holds it up">
 
 The letter was added in version 1.3. Version 1.0 has no update feature and must be replaced by hand.
@@ -106,6 +108,7 @@ Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4
 | `src/Panel.cs` | Settings window |
 | `src/Fishes.cs`, `src/Book.cs` | Fish and the fish log |
 | `src/Updates.cs` | Update check and installation |
+| `src/Log.cs` | Changelog |
 
 ## Privacy
 
@@ -219,6 +222,8 @@ Windows 10 或 11，无需安装。
 
 程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**习惯**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
 
+同一处的**更新日志**列出各版本的改动，也包括尚未安装的新版本。
+
 <img src="docs/update.gif" width="840" alt="风吹来一封信，宠物将信举起">
 
 收信提醒从 1.3 版开始提供。1.0 版没有更新功能，需要手动替换。
@@ -235,6 +240,7 @@ Windows 10 或 11，无需安装。
 | `src/Panel.cs` | 设置窗口 |
 | `src/Fishes.cs`、`src/Book.cs` | 鱼的种类和图鉴 |
 | `src/Updates.cs` | 检查和安装更新 |
+| `src/Log.cs` | 更新日志 |
 
 ## 隐私
 

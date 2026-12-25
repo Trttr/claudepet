@@ -163,7 +163,7 @@ abstract class PixelPage : PixelWindow
 
     protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Redraw(); }
 
-    public void Relabel() { Title = "claudepet " + Words.T(name); Redraw(); }
+    public virtual void Relabel() { Title = "claudepet " + Words.T(name); Redraw(); }
 
     protected override void Grip(Point p) { if (p.Y < 20) DragMove(); }
 
@@ -339,7 +339,8 @@ partial class PixelPanel : PixelPage
         Toggle(g, 134 + more, "开机启动", my.Startup, () => { my.Startup = !my.Startup; Set("startup"); });
         int y = 162 + more;
         Toggle(g, y, "检查更新", my.Updates, () => { my.Updates = !my.Updates; Set("update"); }, 22);
-        g.Text(Words.T("版本") + " " + Updates.Show(Updates.Mine), Pix.Faint, 16, y + 26);
+        g.Text(Updates.Show(Updates.Mine), Pix.Faint, 16 + g.Wide(Words.T("检查更新")) + 8, y + 6);
+        Button(g, Words.T("更新日志"), 16, y + 23, 98, 19, true, () => my.Do("log"));
         var now = Updates.Now;
         string say = now == Updates.Is.Found ? Words.T("更新到") + " " + Updates.Show(Updates.Next)
             : Words.T(now == Updates.Is.Checking ? "检查中" : now == Updates.Is.Loading ? "下载中" : now == Updates.Is.Latest ? "已是最新" : now == Updates.Is.Failed ? "没连上" : "立即检查");

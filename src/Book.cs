@@ -238,6 +238,8 @@ class PixelBook : PixelPage
     public static List<string> Wrap(Pix g, string s, int wide)
     {
         var lines = new List<string>();
+        bool latin = true;
+        foreach (char c in s) if (c >= 0x3000) latin = false;
         while (s.Length > 0)
         {
             int n = s.Length;
@@ -245,8 +247,8 @@ class PixelBook : PixelPage
             if (n < s.Length)
             {
                 int cut = n;
-                if (s[0] < 128) { while (cut > 0 && s[cut] != ' ') cut--; }
-                else while (cut > 1 && "，。、".IndexOf(s[cut]) >= 0) cut--;
+                if (latin) { while (cut > 0 && s[cut] != ' ') cut--; }
+                else while (cut > 1 && "，。、；：）".IndexOf(s[cut]) >= 0) cut--;
                 if (cut > 0) n = cut;
             }
             lines.Add(s.Substring(0, n));

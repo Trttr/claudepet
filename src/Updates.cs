@@ -26,6 +26,7 @@ static class Updates
 
     public static volatile Is Now = Is.Idle;
     public static Version Next;
+    public static string Said;                                               // 新版本的说明，原文
     public static Action Changed = () => { }, Restart = () => { };           // 都在后台线程里叫
     static string url, hash;
 
@@ -77,6 +78,7 @@ static class Updates
             string u = (string)f["browser_download_url"], h = f.TryGetValue("digest", out h0) ? h0 as string : null;
             if (!u.StartsWith(From, StringComparison.Ordinal) || h == null || !h.StartsWith("sha256:")) return false;
             url = u; hash = h.Substring(7); Next = v;
+            Said = all.TryGetValue("body", out h0) ? h0 as string : null;
             return true;
         }
         return false;
