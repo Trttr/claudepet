@@ -83,7 +83,8 @@ abstract class PixelWindow : W.Window
     protected int Wide, High;
     protected int Scale = 2;
     protected double Dpi = 1;
-    readonly System.Windows.Controls.Image image = new System.Windows.Controls.Image();
+    readonly System.Windows.Controls.Image image = new System.Windows.Controls.Image(), fine = new System.Windows.Controls.Image();
+    readonly List<Action<Graphics>> small = new List<Action<Graphics>>();      // 小字，按屏幕像素画在上面一层
     readonly List<Spot> spots = new List<Spot>();
     Point mouse = new Point(-1, -1);
     Spot held;
@@ -94,9 +95,14 @@ abstract class PixelWindow : W.Window
         Dpi = dpi; Scale = Math.Max(2, (int)Math.Round(2 * dpi)); Title = title;
         WindowStyle = W.WindowStyle.None; AllowsTransparency = true; Background = System.Windows.Media.Brushes.Transparent;
         ResizeMode = W.ResizeMode.NoResize; WindowStartupLocation = W.WindowStartupLocation.Manual; Left = Top = -5000;
-        image.Stretch = System.Windows.Media.Stretch.Fill;
-        System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
-        Content = image;
+        var both = new System.Windows.Controls.Grid();
+        foreach (var i in new[] { image, fine })
+        {
+            i.Stretch = System.Windows.Media.Stretch.Fill;
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(i, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+            both.Children.Add(i);
+        }
+        Content = both;
         Cursor = WI.Cursors.Arrow;
     }
 
@@ -107,7 +113,7 @@ abstract class PixelWindow : W.Window
     public Bitmap Picture()
     {
         var b = new Bitmap(Wide, High, PixelFormat.Format32bppPArgb);
-        spots.Clear();
+        spots.Clear(); small.Clear();
         var g = new Pix(b);
         using (g.G) Paint(g);
         return b;
@@ -118,11 +124,49 @@ abstract class PixelWindow : W.Window
         using (var b = Picture())
         {
             var d = b.LockBits(new Rectangle(0, 0, Wide, High), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-            var small = BitmapSource.Create(Wide, High, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, d.Scan0, d.Stride * High, d.Stride);
+            var low = BitmapSource.Create(Wide, High, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, d.Scan0, d.Stride * High, d.Stride);
             b.UnlockBits(d);
-            image.Source = Art.Enlarge(small, Scale, 96 * Dpi);
+            image.Source = Art.Enlarge(low, Scale, 96 * Dpi);
         }
-        Width = image.Width = Wide * Scale / Dpi; Height = image.Height = High * Scale / Dpi;
+        using (var b = Fine())
+        {
+            fine.Source = null;
+            if (b != null)
+            {
+                var d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+                fine.Source = BitmapSource.Create(b.Width, b.Height, 96 * Dpi, 96 * Dpi, System.Windows.Media.PixelFormats.Pbgra32, null, d.Scan0, d.Stride * b.Height, d.Stride);
+                b.UnlockBits(d);
+            }
+        }
+        Width = image.Width = fine.Width = Wide * Scale / Dpi; Height = image.Height = fine.Height = High * Scale / Dpi;
+    }
+
+    // 小字那一层，没有小字就是 null
+    public Bitmap Fine()
+    {
+        if (small.Count == 0) return null;
+        var b = new Bitmap(Wide * Scale, High * Scale, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(b)) foreach (var draw in small) draw(g);
+        return b;
+    }
+
+    // 比正文小三分之一的一行字。x、y 还是按大格子算
+    protected void Small(string s, Color c, int x, int y)
+    {
+        if (s == "") return;
+        bool latin = s[0] < 128;
+        int size = latin ? 13 : Scale % 2 == 0 ? 16 : 12, k = Math.Max(1, (int)Math.Round(Scale * (latin ? 6.5 : 8) / size));      // 这几个字号的字是一格一格的，不会糊
+        small.Add(to =>
+        {
+            using (var line = new Bitmap(Wide * Scale / k, 24, PixelFormat.Format32bppPArgb))
+            {
+                var g = new Pix(line);
+                using (g.G) using (var f = new Font(latin ? "Tahoma" : "SimSun", size, GraphicsUnit.Pixel)) using (var ink = new SolidBrush(c)) g.G.DrawString(s, f, ink, 0, 0, StringFormat.GenericTypographic);
+                to.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                to.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                to.DrawImage(line, new Rectangle(x * Scale, y * Scale, line.Width * k, line.Height * k), 0, 0, line.Width, line.Height, GraphicsUnit.Pixel);
+            }
+        });
     }
 
     // ---------- 零件 ----------

@@ -118,6 +118,10 @@ class Program
     readonly Overlay snowWin = new Overlay(true, new View(SnowScene.HalfW * 2, SnowScene.Height + SceneBelow, SnowScene.HalfW, SnowScene.Height));
     readonly Overlay globeWin = new Overlay(false, new View(GlobeW, GlobeH, GlobeW / 2, GlobeH - 4));
     const double GlobeW = 64, GlobeH = 60;
+    readonly List<Overlay> litterWins = new List<Overlay>();      // 扔掉的杂物，一件一个窗口，用到才开
+    readonly Litter[] littered = new Litter[Pet.MaxLitter];
+    readonly int[] litterLook = new int[Pet.MaxLitter];
+    const double LitterW = 40;
     const double Grip = 30;                         // 拎包袱时，手（鼠标）在包袱底部上方多高
     readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -125,6 +129,7 @@ class Program
     WF.NotifyIcon tray;
     PixelMenu menu;
     PixelPanel panel;
+    PixelBook book;
     readonly Choices my = new Choices();
 
     const double Frame = 1 / 12.0;                  // 像素动画：每秒 12 帧
@@ -177,6 +182,7 @@ class Program
         };
         petWin.View.PaintFront = dc => Art.DrawHands(dc, sprite, pet);
         pet.Snap = Shoot;
+        pet.Caught = f => { Basket.Add(f); if (book != null) book.Redraw(); };
         LoadChoices();
         ear.Start();
         snowWin.View.Paint = dc => { if (pet.Scene != null) Art.DrawScene(dc, pet.Scene); };
@@ -288,6 +294,37 @@ class Program
         globeWin.Width = GlobeW * k; globeWin.Height = GlobeH * k;
         petWin.Width = WinW * k; petWin.Height = WinH * k;
         snowWin.Width = SnowScene.HalfW * 2 * k; snowWin.Height = (SnowScene.Height + SceneBelow) * k;
+        foreach (var w in litterWins) w.Width = w.Height = LitterW * k;
+        for (int i = 0; i < litterLook.Length; i++) litterLook[i] = -1;
+    }
+
+    void PlaceLitter()
+    {
+        for (int i = 0; i < littered.Length; i++) if (littered[i] != null && !pet.Litters.Contains(littered[i])) littered[i] = null;
+        foreach (var l in pet.Litters)
+        {
+            if (Array.IndexOf(littered, l) >= 0) continue;
+            int free = Array.IndexOf(littered, null);
+            littered[free] = l; litterLook[free] = -1;
+            while (litterWins.Count <= free)
+            {
+                int n = litterWins.Count;
+                var w = new Overlay(true, new View(LitterW, LitterW, LitterW / 2, LitterW));
+                w.View.Paint = dc => { if (littered[n] != null) Art.DrawLitter(dc, littered[n]); };
+                w.Width = w.Height = LitterW * U / dpi;
+                w.Owner = snowWin;
+                w.Show();
+                litterWins.Add(w);
+            }
+        }
+        for (int i = 0; i < litterWins.Count; i++)
+        {
+            var l = littered[i];
+            int look = l == null ? -2 : l.Step + (l.Puff + 1) * 360;
+            if (l != null) litterWins[i].MoveTo((l.X - LitterW / 2) * U, (l.Y - LitterW / 2) * U);
+            if (look != litterLook[i]) litterWins[i].View.Redraw(px, dpi, Math.Max(0, look) % 90);
+            litterLook[i] = look;
+        }
     }
 
     void SetSize(int newPx)
@@ -298,6 +335,7 @@ class Program
         if (pet.Building) { pet.Interrupt(); pet.Scene = null; }
         if (pet.Scene != null) { pet.Scene.X *= k; pet.Scene.Ground *= k; pet.Scene.Dirty = true; }
         if (pet.Globe != null) { pet.Globe.X *= k; pet.Globe.Y *= k; }
+        foreach (var l in pet.Litters) { l.X *= k; l.Y *= k; }
         Resize(); UpdateBounds(); ShareClocks();
         pet.SetPlatforms(Desktop.Scan(U, petWin.Handle, snowWin.Handle, globeWin.Handle));
     }
@@ -363,6 +401,7 @@ class Program
             {
                 hidden = full;
                 petWin.Opacity = snowWin.Opacity = globeWin.Opacity = full ? 0 : 1;
+                foreach (var w in litterWins) w.Opacity = full ? 0 : 1;
             }
             if (!hidden)
             {
@@ -390,6 +429,7 @@ class Program
         ear.Step(dt);
         pet.Music = ear.Music; pet.Beat = ear.Beat; pet.Loud = ear.Loud;
         pet.Update(dt);
+        PlaceLitter();
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;
@@ -494,13 +534,21 @@ class Program
     void ShowMenu()
     {
         if (menu != null) menu.Shut();
-        var m = menu = new PixelMenu(dpi, WF.Cursor.Position, ShowPanel,
-            () => { my.Save("lang"); if (panel != null) panel.Relabel(); },
+        var m = menu = new PixelMenu(dpi, WF.Cursor.Position, ShowPanel, ShowBook,
+            () => { my.Save("lang"); if (panel != null) panel.Relabel(); if (book != null) book.Relabel(); },
             () => { tray.Visible = false; Application.Current.Shutdown(); });
         m.Closed += (s, e) => { if (menu == m) menu = null; };
         m.Show();
         m.Activate();
         Native.SetForegroundWindow(m.Handle);
+    }
+
+    void ShowBook()
+    {
+        if (book != null) { book.Activate(); return; }
+        book = new PixelBook(dpi);
+        book.Closed += (s, e) => book = null;
+        book.Open();
     }
 
     void ShowPanel()

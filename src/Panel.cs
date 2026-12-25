@@ -60,27 +60,28 @@ class Choices
     }
 }
 
-// 右键菜单：设置、语言、退出
+// 右键菜单：设置、图鉴、语言、退出
 class PixelMenu : PixelWindow
 {
     static readonly string[] Gear = { "...##....", ".#.##.#..", "..####...", "###..###.", "###..###.", "..####...", ".#.##.#..", "...##...." };
+    static readonly string[] Pages = { "###...###", "#..#.#..#", "#...#...#", "#...#...#", "#...#...#", "###.#.###", "...###..." };
     static readonly string[] Globe = { "..####...", ".#.##.#..", "#..##..#.", "########.", "#..##..#.", "########.", ".#.##.#..", "..####..." };
     static readonly string[] Door = { "######...", "#....#...", "#....#.#.", "#......##", "#....#.#.", "#....#...", "######..." };
     static readonly string[] Right = { "#...", "##..", "###.", "##..", "#..." };
     static readonly string[] Below = { "#####", ".###.", "..#.." };
     static readonly string[] Tick = { "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...." };
-    readonly Action settings, quit, relabel;
+    readonly Action settings, book, quit, relabel;
     readonly Point at;
     bool open, closing;
 
-    public PixelMenu(double dpi, Point at, Action settings, Action relabel, Action quit) : base("claudepet menu", dpi)
+    public PixelMenu(double dpi, Point at, Action settings, Action book, Action relabel, Action quit) : base("claudepet menu", dpi)
     {
-        this.at = at; this.settings = settings; this.relabel = relabel; this.quit = quit;
+        this.at = at; this.settings = settings; this.book = book; this.relabel = relabel; this.quit = quit;
         ShowInTaskbar = false; Topmost = true;
-        Wide = 102; High = 66;
+        Wide = 130; High = 86;
     }
 
-    public bool Unfolded { set { open = value; High = open ? 102 : 66; } }
+    public bool Unfolded { set { open = value; High = open ? 122 : 86; } }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -105,7 +106,8 @@ class PixelMenu : PixelWindow
         int y = 3;
         Row(g, Gear, Words.T("设置"), ref y, () => { Shut(); settings(); });
         if (Updates.Now == Updates.Is.Found) g.Block(Pix.Clay, Wide - 13, y - 13, 5, 5);      // 有新版本
-        Row(g, Globe, Words.T("语言"), ref y, () => { Unfolded = !open; Place(); });
+        Row(g, Pages, Words.T("图鉴"), ref y, () => { Shut(); book(); });
+        Row(g, Globe, "语言 Language", ref y, () => { Unfolded = !open; Place(); });
         g.Map(open ? Below : Right, Pix.Faint, Wide - 12, y - 12);
         if (open)
         {
@@ -142,11 +144,47 @@ class PixelMenu : PixelWindow
     protected override void OnDeactivated(EventArgs e) { base.OnDeactivated(e); Shut(); }
 }
 
-// 设置窗口
-partial class PixelPanel : PixelWindow
+// 有标题栏的窗口：设置和图鉴
+abstract class PixelPage : PixelWindow
 {
     static readonly string[] Face = { "############", "############", "##.######.##", "##.######.##", "############", "############", ".#.#....#.#.", ".#.#....#.#." };
-    static readonly string[] Cross = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
+    protected static readonly string[] Cross = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
+    readonly string name;
+
+    protected PixelPage(string name, double dpi) : base("claudepet " + Words.T(name), dpi) { this.name = name; }
+
+    public void Open()
+    {
+        Show();
+        var a = WF.Screen.FromPoint(WF.Cursor.Position).WorkingArea;
+        MoveTo(a.Left + (a.Width - Wide * Scale) / 2, a.Top + (a.Height - High * Scale) / 2);
+        Activate();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Redraw(); }
+
+    public void Relabel() { Title = "claudepet " + Words.T(name); Redraw(); }
+
+    protected override void Grip(Point p) { if (p.Y < 20) DragMove(); }
+
+    protected void Frame(Pix g)
+    {
+        g.Block(Pix.Ink, 0, 0, Wide, High);
+        g.Fill(Pix.Paper, 1, 1, Wide - 2, High - 2);
+        g.Fill(Pix.Clay, 1, 1, Wide - 2, 18);
+        g.Fill(Pix.Light, 1, 1, Wide - 2, 1); g.Fill(Pix.Dark, 1, 17, Wide - 2, 2); g.Fill(Pix.Ink, 1, 19, Wide - 2, 1);
+        g.Map(Face, Pix.White, 7, 5);
+        g.Text(Words.T(name), Pix.White, 25, 3);
+        var x = new Rectangle(Wide - 18, 3, 14, 13);
+        if (Over(x)) g.Block(Pix.Dark, x.X, x.Y, x.Width, x.Height);
+        g.Map(Cross, Pix.White, x.X + 5, x.Y + 4);
+        Hot(x, Close);
+    }
+}
+
+// 设置窗口
+partial class PixelPanel : PixelPage
+{
     static readonly int[] Shades = { 0xF0DFC2, 0xF2B632, 0xF0607F, 0x74D0AC, 0x559CE4, 0xA98BE0, 0x4A4F63 };
     static readonly int[] Hats = { 0x2C66AE, 0xCF4058, 0x35997C };
     readonly Choices my;
@@ -162,7 +200,7 @@ partial class PixelPanel : PixelWindow
     partial void MoreHigh(ref int high);
     partial void MorePaint(Pix g);
 
-    public PixelPanel(double dpi, Choices my, Sprite sprite) : base("claudepet " + Words.T("设置"), dpi)
+    public PixelPanel(double dpi, Choices my, Sprite sprite) : base("设置", dpi)
     {
         this.my = my; this.sprite = sprite;
         Wide = 250; Tab = 0;
@@ -171,32 +209,9 @@ partial class PixelPanel : PixelWindow
         FromColor(my.Phones);
     }
 
-    public void Open()
-    {
-        Show();
-        var a = WF.Screen.FromPoint(WF.Cursor.Position).WorkingArea;
-        MoveTo(a.Left + (a.Width - Wide * Scale) / 2, a.Top + (a.Height - High * Scale) / 2);
-        Activate();
-    }
-
-    protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Redraw(); }
-
-    public void Relabel() { Title = "claudepet " + Words.T("设置"); Redraw(); }
-
-    protected override void Grip(Point p) { if (p.Y < 20) DragMove(); }
-
     protected override void Paint(Pix g)
     {
-        g.Block(Pix.Ink, 0, 0, Wide, High);
-        g.Fill(Pix.Paper, 1, 1, Wide - 2, High - 2);
-        g.Fill(Pix.Clay, 1, 1, Wide - 2, 18);
-        g.Fill(Pix.Light, 1, 1, Wide - 2, 1); g.Fill(Pix.Dark, 1, 17, Wide - 2, 2); g.Fill(Pix.Ink, 1, 19, Wide - 2, 1);
-        g.Map(Face, Pix.White, 7, 5);
-        g.Text(Words.T("设置"), Pix.White, 25, 3);
-        var x = new Rectangle(Wide - 18, 3, 14, 13);
-        if (Over(x)) g.Block(Pix.Dark, x.X, x.Y, x.Width, x.Height);
-        g.Map(Cross, Pix.White, x.X + 5, x.Y + 4);
-        Hot(x, Close);
+        Frame(g);
 
         var tabs = new List<string> { "动作", "外观", "习惯" };
         MoreTabs(tabs);

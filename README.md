@@ -41,7 +41,7 @@ To exit, right-click the pet and select **Quit**.
 <table>
 <tr>
 <td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="Walk"><br><b>Walk</b><br>On the desktop and on windows</td>
-<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="Code"><br><b>Code</b><br>Types in a terminal until the build fails</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="Code"><br><b>Code</b><br>Works in a terminal; the build passes or fails</td>
 <td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="Sleep"><br><b>Sleep</b><br>Uses a bed and a lamp</td>
 </tr>
 <tr>
@@ -56,7 +56,7 @@ To exit, right-click the pet and select **Quit**.
 </tr>
 </table>
 
-**Fish**: catches one of 20 kinds of fish, or a piece of junk.
+**Fish**: catches one of 39 kinds of fish, or a piece of junk. Catches are recorded in the [fish log](#fish-log).
 
 <img src="docs/fish.gif" width="840" alt="Fish">
 
@@ -66,9 +66,15 @@ To exit, right-click the pet and select **Quit**.
 
 Most of these can also be started from the settings. The pet is hidden while a program is in full screen.
 
+## Fish log
+
+Right-click the pet and select **Fish log**. It lists the 39 kinds of fish and 3 kinds of junk. Select an entry to see its description, the number caught and the date of the first catch. Kinds that have not been caught are shown as silhouettes.
+
+<img src="docs/log-en.png" width="620" alt="Fish log">
+
 ## Settings
 
-Right-click the pet and select **Settings**, or double-click the tray icon. The interface is available in English and Chinese.
+Right-click the pet and select **Settings**, or double-click the tray icon. The interface is available in English and Chinese. It follows the Windows display language until one is chosen from the right-click menu.
 
 <img src="docs/settings-en.png" width="840" alt="Settings: Actions, Looks and Habits">
 
@@ -78,7 +84,7 @@ Right-click the pet and select **Settings**, or double-click the tray icon. The 
 | Looks | Size, hat, headphone colour |
 | Habits | Bedtime reminder and its hours, listening to music, staying in place, starting with Windows, checking for updates |
 
-Settings are saved in `settings.txt` next to the program.
+Settings and the fish log are saved in `settings.txt` next to the program.
 
 ## Updates
 
@@ -98,6 +104,7 @@ Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4
 | `src/Art.cs` | Drawing |
 | `src/Program.cs` | Windows and mouse input |
 | `src/Panel.cs` | Settings window |
+| `src/Fishes.cs`, `src/Book.cs` | Fish and the fish log |
 | `src/Updates.cs` | Update check and installation |
 
 ## Privacy
@@ -163,7 +170,7 @@ Windows 10 或 11，无需安装。
 <table>
 <tr>
 <td align="center" valign="top" width="270"><img src="docs/walk.gif" width="248" alt="散步"><br><b>散步</b><br>在桌面和窗口上行走</td>
-<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="写代码"><br><b>写代码</b><br>在终端中输入，直到构建失败</td>
+<td align="center" valign="top" width="270"><img src="docs/code.gif" width="248" alt="写代码"><br><b>写代码</b><br>在终端中编写并构建，结果为成功或失败</td>
 <td align="center" valign="top" width="270"><img src="docs/sleep.gif" width="248" alt="睡觉"><br><b>睡觉</b><br>使用床和台灯</td>
 </tr>
 <tr>
@@ -178,7 +185,7 @@ Windows 10 或 11，无需安装。
 </tr>
 </table>
 
-**钓鱼**：共有 20 种鱼，也可能钓到杂物。
+**钓鱼**：共有 39 种鱼，也可能钓到杂物。钓到的种类会记入[图鉴](#图鉴)。
 
 <img src="docs/fish.gif" width="840" alt="钓鱼">
 
@@ -188,9 +195,15 @@ Windows 10 或 11，无需安装。
 
 以上动作大多可以在设置中手动触发。有程序全屏时，宠物会自动隐藏。
 
+## 图鉴
+
+右键点击宠物，选择**图鉴**。图鉴收录 39 种鱼和 3 种杂物，点击条目可以查看介绍、钓到的数量和首次钓到的日期。尚未钓到的种类显示为剪影。
+
+<img src="docs/log-zh.png" width="620" alt="图鉴">
+
 ## 设置
 
-右键点击宠物，选择**设置**，或双击托盘图标。界面支持中文和英文。
+右键点击宠物，选择**设置**，或双击托盘图标。界面支持中文和英文，默认跟随 Windows 显示语言，可以在右键菜单中切换。
 
 <img src="docs/settings-zh.png" width="840" alt="设置：动作、外观、习惯">
 
@@ -200,7 +213,7 @@ Windows 10 或 11，无需安装。
 | 外观 | 大小、帽子、耳机颜色 |
 | 习惯 | 早睡提醒及时段、跟听音乐、不乱走、开机启动、检查更新 |
 
-设置保存在程序同目录的 `settings.txt` 中。
+设置和图鉴记录保存在程序同目录的 `settings.txt` 中。
 
 ## 更新
 
@@ -220,6 +233,7 @@ Windows 10 或 11，无需安装。
 | `src/Art.cs` | 绘制 |
 | `src/Program.cs` | 窗口和鼠标输入 |
 | `src/Panel.cs` | 设置窗口 |
+| `src/Fishes.cs`、`src/Book.cs` | 鱼的种类和图鉴 |
 | `src/Updates.cs` | 检查和安装更新 |
 
 ## 隐私

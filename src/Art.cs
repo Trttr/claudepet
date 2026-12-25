@@ -220,13 +220,25 @@ static class Art
         if (p.Wind >= 0) DrawWind(dc, p);
         if (p.Pool > 0) DrawPool(dc, p);
         if (p.Rod > 0) DrawRod(dc, p);
+        double hop = Q(p.Hop);
+        if (hop > 0) dc.PushTransform(new TranslateTransform(0, -hop));
+        if (p.Catch != null && p.CatchBack) DrawCatch(dc, s, p);
         if (p.InBed) DrawBed(dc, s, p); else DrawFigure(dc, s, p);
-        if (p.Lap > 0) DrawKeys(dc, p);
+        if (p.Lap > 0)                                        // 蹦起来时键盘留在地上，窗口被头顶着往上走
+        {
+            if (hop > 0) dc.Pop();
+            DrawKeys(dc, p);
+            if (hop > 0) dc.PushTransform(new TranslateTransform(0, -hop));
+            if (p.Thought >= 0) DrawThought(dc, p);
+        }
         if (p.Both > 0) DrawGrip(dc, s, p);
-        if (p.Catch != null) DrawCatch(dc, s, p);
+        if (p.Catch != null && !p.CatchBack) DrawCatch(dc, s, p);
+        if (p.Tuck != 0) DrawTuck(dc, s, p);
+        if (hop > 0) dc.Pop();
         if (p.Stars) Stars(dc, p, true);
         foreach (var b in p.Bits)
             if (b.Sled) continue;
+            else if (b.Ribbon) DrawRibbon(dc, b);
             else if (b.Sweat)
             {
                 dc.DrawRectangle(Pal['z'], null, new Rect(Q(b.X), Q(b.Y), Cell, Cell * 2));
@@ -274,7 +286,7 @@ static class Art
     }
 
     // ---------- 写代码 ----------
-    static readonly Brush[] Ink = { B("#1D2330"), B("#6FB7F0"), B("#F2A65A"), B("#8FD694"), B("#D9DEE8"), B("#C08BE8"), B("#D23B45"), B("#FFF3EC"), B("#D97757"), B("#4A5468") };     // 0 底色 1~5 代码 6 失败的红 7 字 8 提示符 9 边框
+    static readonly Brush[] Ink = { B("#1D2330"), B("#6FB7F0"), B("#F2A65A"), B("#8FD694"), B("#D9DEE8"), B("#C08BE8"), B("#D23B45"), B("#FFF3EC"), B("#D97757"), B("#4A5468"), B("#3F9A62") };     // 0 底色 1~5 代码 6 失败的红 7 字 8 提示符 9 边框 10 成功的绿
     static readonly int[][] CodeLines = {                     // 缩进，然后是（长度，颜色）一段一段
         new[] { 0, 4, 5, 6, 1, 3, 4 }, new[] { 2, 3, 5, 5, 4, 4, 2 }, new[] { 2, 6, 1, 8, 3 }, new[] { 4, 5, 4, 3, 2 },
         new[] { 4, 3, 5, 7, 1, 2, 4 }, new[] { 2, 9, 4 }, new[] { 2, 5, 5, 4, 2 }, new[] { 0, 3, 4 }, new[] { 0, 4, 5, 8, 1 },
@@ -282,8 +294,63 @@ static class Art
     static readonly string[] BuildMap = {                     // > build
         "#......#.......#.#...#", ".#.....#.........#...#", "..#....###.#.#.#.#.###", ".#.....#.#.#.#.#.#.#.#", "#......###.###.#.#.###" };
     static readonly int[] BuildEnds = { 5, 11, 15, 17, 19, 22 };      // 敲到第几个字母时露出多少格
-    static readonly string[] FailedMap = {
-        "#...#..### ### # #   ### ## ", ".#.#...#   # # # #   #   # #", "..#....##  ### # #   ##  # #", ".#.#...#   # # # #   #   # #", "#...#..#   # # # ### ### ## " };
+    static readonly string[] CrossMap = { "##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##" };
+    static readonly string[] TickMap = { ".......##", "......###", "##...###.", "###.###..", ".#####...", "..###....", "...#....." };
+    static readonly string[] CloudMap = {
+        "...###..####.....", "..#ooo##oooo#....", ".#oooooooooooo#..", ".#ooooooooooooo#.",
+        "#ooooooooooooooo#", "#ooooooooooooooo#", "#ooooooooooooooo#", ".#oooooooooooooo#",
+        "#ooooooooooooooo#", "#oooooooooooooo#.", ".#ooooooooooooo#.", "..###oooo##ooo#..",
+        ".....####..###..." };
+    static readonly string[] BulbMap = { "..eee..", ".eyyye.", "eywyyye", "eyyyyye", ".eyyye.", "..eye..", "..ggg..", "..ggg.." };
+    static readonly Brush BulbInk = B("#FFD23A"), BulbEdge = B("#C98A12"), BulbOff = B("#D9DEE8"), BulbOffEdge = B("#8A93A3"), BulbCap = B("#6B7484");
+
+    // 头边的思考泡泡：先冒两个小圆点，再冒出一朵云。里面三个点轮着出，想到了就换成亮起来的灯泡
+    static void DrawThought(DrawingContext dc, Pet p)
+    {
+        double top = p.Hat >= 0 ? -29 : p.Phones > 0 ? -23 : -20;
+        int d = p.ThoughtSide;
+        Action<Brush, double, double, double, double> put = (b, x, y, wide, high) => Box(dc, b, d > 0 ? x : -x - wide, y, wide, high);
+        put(FishEdge, 12, top + 5, 2, 2);
+        if (p.Thought < .1) return;
+        put(FishEdge, 15, top + 1, 3, 4); put(FishEdge, 14, top + 2, 5, 2); put(White, 15, top + 2, 3, 2);
+        if (p.Thought < .2) return;
+        const int w = 17, h = 13;
+        double x0 = d > 0 ? 19 : -19 - w, y0 = top - h - (p.Idea >= 0 && p.Idea < .12 ? 1 : 0);
+        for (int r = 0; r < CloudMap.Length; r++)
+            for (int c = 0; c < w; c++) if (CloudMap[r][c] != '.') Box(dc, CloudMap[r][c] == '#' ? FishEdge : White, x0 + c, y0 + r, 1, 1);
+        if (p.Idea < 0)
+        {
+            int n = ((int)((p.Thought - .2) / .28) + 1) % 4;
+            for (int i = 0; i < n; i++) Box(dc, FishEdge, x0 + 3 + i * 4, y0 + 5, 2, 2);
+            return;
+        }
+        bool lit = p.Idea > .14;
+        for (int r = 0; r < BulbMap.Length; r++)
+            for (int c = 0; c < 7; c++)
+            {
+                char ch = BulbMap[r][c];
+                if (ch != '.') Box(dc, ch == 'g' ? BulbCap : ch == 'e' ? lit ? BulbEdge : BulbOffEdge : ch == 'w' ? White : lit ? BulbInk : BulbOff, x0 + 5 + c, y0 + 2 + r, 1, 1);
+            }
+        if (!lit) return;
+        double far = (int)(p.Idea / .16) % 2;                 // 泡泡外面一圈小短线，一长一短地闪
+        Box(dc, RayInk, x0 + w / 2, y0 - 3 - far, 1, 2);
+        Box(dc, RayInk, x0 + 1 - far, y0 - 1 - far, 1, 1); Box(dc, RayInk, x0 - far, y0 - 2 - far, 1, 1);
+        Box(dc, RayInk, x0 + w - 2 + far, y0 - 1 - far, 1, 1); Box(dc, RayInk, x0 + w - 1 + far, y0 - 2 - far, 1, 1);
+        if (d > 0) Box(dc, RayInk, x0 + w + 1 + far, y0 + h / 2, 2, 1); else Box(dc, RayInk, x0 - 3 - far, y0 + h / 2, 2, 1);
+    }
+
+    static readonly Brush[] RibbonInk = { B("#F7B928"), B("#F0607F"), B("#74D0AC"), B("#559CE4"), B("#A98BE0") };
+
+    // 一片彩带：边落边左右晃，一会儿横一会儿竖
+    static void DrawRibbon(DrawingContext dc, Bit b)
+    {
+        double x = Math.Round((b.X + Math.Sin(b.Age * 4 + b.Kind * 2) * 4) / Cell), y = Math.Round(b.Y / Cell);
+        int turn = (int)(b.Age * 7 + b.Kind) % 4;
+        var ink = RibbonInk[b.Kind];
+        if (turn == 0) Box(dc, ink, x, y, 2, 1);
+        else if (turn == 2) Box(dc, ink, x, y, 1, 2);
+        else { Box(dc, ink, x, y, 1, 1); Box(dc, ink, x + (turn == 1 ? 1 : -1), y + 1, 1, 1); }
+    }
 
     static void Box(DrawingContext dc, Brush b, double x, double y, double w, double h) { dc.DrawRectangle(b, null, new Rect(x * Cell, y * Cell, w * Cell, h * Cell)); }
 
@@ -301,7 +368,13 @@ static class Art
         Box(dc, Pal['p'], x - half, y - 3, half * 2, 2); Box(dc, Pal['s'], x - half, y - 1, half * 2, 1);
         for (double i = -half + 1; i < half - 1; i += 2) Box(dc, Pal['E'], x + i, y - 2, 1, 1);
         if (p.LapOpen <= 0) return;
-        if (p.Stow <= 0) { DrawTerminal(dc, p); return; }
+        if (p.Stow <= 0)
+        {
+            dc.PushTransform(new TranslateTransform(0, -Q(p.Hop)));
+            DrawTerminal(dc, p);
+            dc.Pop();
+            return;
+        }
         double size = 1 - .85 * p.Stow, top = p.Hat >= 0 ? -35 : p.Phones > 0 ? -29 : -26;     // 窗口从头顶缩回手里
         Render(prop, 80, (20 - top) * Cell, d => DrawTerminal(d, p));
         double mx = Math.Round(p.BedSide * 14 * p.Stow) * Cell, my = Math.Round(top + (-14 - top) * p.Stow * p.Stow) * Cell;
@@ -312,15 +385,21 @@ static class Art
     static void DrawTerminal(DrawingContext dc, Pet p)
     {
         const int w = 34, h = 11;
-        bool bad = p.LapShow == 2, flip = bad && p.LapTime < .5 && (int)(p.LapTime * 10) % 2 == 1;
+        bool bad = p.LapShow == 2, good = p.LapShow == 4, flip = (bad || good) && p.LapTime < .5 && (int)(p.LapTime * 10) % 2 == 1;
         double tall = Math.Max(1, Math.Round(h * p.LapOpen)), top = p.Hat >= 0 ? -29 : p.Phones > 0 ? -23 : -20;
         double shake = bad && p.LapTime < .4 ? (int)(p.LapTime * 16) % 2 * 2 - 1 : 0;
         dc.PushTransform(new TranslateTransform((-w / 2 + shake) * Cell, (top - h / 2 - 1 - Math.Floor(tall / 2)) * Cell));
         Box(dc, bad ? Pal['J'] : Ink[9], 0, 0, w, tall);
-        if (tall > 2) Box(dc, Ink[bad ? flip ? 7 : 6 : 0], 1, 1, w - 2, tall - 2);
+        if (tall > 2) Box(dc, Ink[!bad && !good ? 0 : flip ? 7 : bad ? 6 : 10], 1, 1, w - 2, tall - 2);
         if (tall >= h)
         {
-            if (bad) Glyphs(dc, FailedMap, 3, 3, 0, 28, Ink[flip ? 6 : 7]);
+            if (bad) Glyphs(dc, CrossMap, 13, 2, 0, 7, Ink[flip ? 6 : 7]);
+            else if (good) Glyphs(dc, TickMap, 12, 2, 0, 9, Ink[flip ? 10 : 7]);
+            else if (p.LapShow == 3)                          // 进度条，一格一格走
+            {
+                Box(dc, Ink[4], 3, 3, w - 6, 5); Box(dc, Ink[0], 4, 4, w - 8, 3);
+                Box(dc, Ink[3], 4, 4, Math.Floor((w - 8) * p.LapBar), 3);
+            }
             else if (p.LapShow == 1)
             {
                 int n = (int)p.LapText, end = BuildEnds[Math.Min(5, n)];
@@ -449,6 +528,60 @@ static class Art
     }
 
     // 钓上来的东西：描一圈深边。抱着的时候两只手托在两头
+    // 扔出去的杂物，中心在 (0, -20)。整四分之一圈在这里转，剩下的角度由窗口去转
+    public static void DrawLitter(DrawingContext dc, Litter l)
+    {
+        if (l.Puff <= 0) DrawJunk(dc, l);
+        if (l.Puff >= 0) DrawPuff(dc, Math.Min(l.Puff, Litter.Puffs - 1), l.Low / Cell - 10);
+    }
+
+    // 噗的一团白烟：先鼓起来盖住，再散成几小团
+    static readonly int[] PuffSize = { 3, 4, 3, 2, 2, 1 }, PuffFar = { 1, 2, 4, 5, 6, 7 };
+    static readonly Brush SmokeShade = B("#D5DEE8"), SmokeEdge = B("#A3B2C4");
+
+    static void DrawPuff(DrawingContext dc, int n, double ground)
+    {
+        double mid = ground - 5;
+        for (int pass = 0; pass < 2; pass++)                  // 先描一圈边，白底上也看得清
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                double a = i * Math.PI / 3 + .4;
+                Cloud(dc, Math.Round(Math.Cos(a) * PuffFar[n]), Math.Round(Math.Min(ground - 2 - PuffSize[n], mid + Math.Sin(a) * PuffFar[n] * .7 - n * .5)), PuffSize[n] - i % 2, pass == 0);
+            }
+            if (n < 2) Cloud(dc, 0, Math.Round(Math.Min(ground - 2 - PuffSize[n], mid)), PuffSize[n], pass == 0);
+        }
+    }
+
+    static void Cloud(DrawingContext dc, double x, double y, int r, bool edge)
+    {
+        for (int j = -r; j <= r; j++)
+            for (int i = -r; r > 0 && i <= r; i++)
+            {
+                if (i * i + j * j > r * r + r * .6) continue;
+                if (edge) { Box(dc, SmokeEdge, x + i - 1, y + j, 3, 1); Box(dc, SmokeEdge, x + i, y + j - 1, 1, 3); }
+                else Box(dc, j > r * .35 ? SmokeShade : White, x + i, y + j, 1, 1);
+            }
+    }
+
+    static void DrawJunk(DrawingContext dc, Litter l)
+    {
+        var f = l.F;
+        int w = f.Wide, h = f.High, turns = l.Step / 90, W = turns % 2 == 0 ? w : h, H = turns % 2 == 0 ? h : w;
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < h; r++)
+                for (int c = 0; c < w; c++)
+                {
+                    char ch = f.Map[r][l.Flip ? w - 1 - c : c];
+                    if (ch == '.') continue;
+                    int a = c, b = r, n = h, t;
+                    for (int i = 0; i < turns; i++) { t = a; a = n - 1 - b; b = t; n = n == h ? w : h; }
+                    double x = a - W / 2, y = b - H / 2 - 10;
+                    if (pass == 1) Box(dc, f.Ink[ch], x, y, 1, 1);
+                    else { Box(dc, FishEdge, x - 1, y, 3, 1); Box(dc, FishEdge, x, y - 1, 1, 3); }
+                }
+    }
+
     static void DrawCatch(DrawingContext dc, Sprite s, Pet p)
     {
         var f = p.Catch;
@@ -473,7 +606,7 @@ static class Art
                     else { Box(dc, FishEdge, x - 1, y, 3, 1); Box(dc, FishEdge, x, y - 1, 1, 3); }
                 }
         if (water) dc.Pop();
-        if (!p.Holding) return;
+        if (!p.Holding || p.Tuck != 0) return;
         if (under < -22)                                      // 举到头顶：还是那两只小手，贴着身子抬起来
         {
             double hy = Math.Max(-34, under - 2);
@@ -576,6 +709,20 @@ static class Art
         double reach = Q(p.CardW / 2 + 4), lift = Q(p.Tap * 6);
         Hand(dc, s, p.CardX - reach, -20);
         Hand(dc, s, p.CardX + reach - 8, -20 - lift);
+    }
+
+    // 往口袋里收：靠外的手在身子侧面，另一只伸到身前，三边描一道暗边才看得出来
+    static void DrawTuck(DrawingContext dc, Sprite s, Pet p)
+    {
+        if (p.TuckX > 12) Hand(dc, s, p.Tuck > 0 ? -24 : 16, Q(p.TuckFar));
+        else
+        {
+            double x = Q(p.TuckX), y = Q(p.TuckFar);
+            if (p.Tuck < 0) x = -x - 8;
+            dc.DrawRectangle(s.Body.Fills[1], null, new Rect(x - 2, y, 12, 8));
+            dc.DrawRectangle(s.Body.Fills[0], null, new Rect(x, y, 8, 6));
+        }
+        Hand(dc, s, p.Tuck > 0 ? 16 : -24, Q(p.TuckNear));
     }
 
     static void Hand(DrawingContext dc, Sprite s, double x, double y)
@@ -934,6 +1081,12 @@ static class Art
             double ex = Q(p.Turn * 2 + p.LookX * 1.4), ey = Q(p.LookY * 1.4);
             dc.PushTransform(new TranslateTransform(ex, ey));
             if (p.Strain) foreach (Rect e in s.Eyes.Rects) StrainEye(dc, e, s.Eyes.Fills[0]);
+            else if (p.Speechless >= 0)                       // 无语：两条横线，刚开始那一下短一点。戴帽子时低一格
+                foreach (Rect e in s.Eyes.Rects)
+                {
+                    double more = p.Speechless < .07 ? 0 : Cell;
+                    dc.DrawRectangle(s.Eyes.Fills[0], null, new Rect(e.X < 0 ? e.X - more : e.X, e.Y + (p.Hat >= 0 ? Cell * 2 : Cell), e.Width + more, Cell));
+                }
             else if (p.Happy) foreach (Rect e in s.Eyes.Rects) HappyEye(dc, p.Hat < 0 ? e : new Rect(e.X, e.Y + Cell, e.Width, e.Height), s.Eyes.Fills[0]);      // 戴帽子时低一格，不跟帽檐糊在一起
             else if (p.DizzyEyes) foreach (Rect e in s.Eyes.Rects) DizzyEye(dc, e, s.Eyes.Fills[0], p);
             else if (p.Eye > .6)
@@ -949,6 +1102,16 @@ static class Art
                     dc.DrawRectangle(s.Eyes.Fills[i], null, new Rect(e.X, e.Bottom - Cell, e.Width, Cell));
                 }
             dc.Pop();
+        }
+        if (p.Speechless > .25 && p.Speechless < 1.65)        // 一大滴汗从额角滑下来，只流一次
+        {
+            double k = Math.Max(0, Math.Min(1, (p.Speechless - .5) / 1.1)), y = Q(-26 + k * k * 16);
+            int d = p.BedSide;
+            Side(dc, Water, d, 16, y, Cell, Cell);
+            Side(dc, Water, d, 14, y + Cell, 6, 6);
+            Side(dc, Pal['z'], d, 18, y + Cell, Cell, 4);
+            Side(dc, Pal['z'], d, 14, y + Cell * 3, 6, Cell);
+            Side(dc, White, d, 16, y + Cell * 2, Cell, Cell);
         }
         if (p.Drops != 0)                                     // 额角挂着一大滴冷汗，一上一下往下滑
         {
