@@ -7,20 +7,25 @@ using System.Globalization;
 static class Basket
 {
     public class Entry { public int Count; public DateTime First; }
-    static Dictionary<string, Entry> all;
+    static readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>();
+    static bool loaded;
 
     static Dictionary<string, Entry> All
     {
         get
         {
-            if (all != null) return all;
-            all = new Dictionary<string, Entry>();
+            if (loaded || !Settings.Known) return all;        // 还读不到以前的：先记着新钓的，读到了再加在一起
+            loaded = true;
             foreach (string s in Settings.Get("fish", "").Split(','))
             {
                 var p = s.Split(':');
                 int n; DateTime d;
                 if (p.Length == 3 && int.TryParse(p[1], out n) && n > 0 && DateTime.TryParseExact(p[2], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
-                    all[p[0]] = new Entry { Count = n, First = d };
+                {
+                    Entry e;
+                    if (!all.TryGetValue(p[0], out e)) all[p[0]] = new Entry { Count = n, First = d };
+                    else { e.Count += n; if (d < e.First) e.First = d; }
+                }
             }
             return all;
         }
@@ -32,9 +37,11 @@ static class Basket
 
     public static void Add(Fish f)
     {
+        bool whole = All != null && loaded;
         var e = Of(f);
         if (e == null) All[f.Name] = e = new Entry { First = DateTime.Today };
         if (e.Count < int.MaxValue) e.Count++;
+        if (!whole) return;
         var list = new List<string>();
         foreach (var p in All) list.Add(p.Key + ":" + p.Value.Count + ":" + p.Value.First.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Settings.Set("fish", string.Join(",", list));

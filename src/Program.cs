@@ -105,6 +105,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
 }
@@ -124,6 +125,8 @@ class Program
     const double LitterW = 40;
     const double Grip = 30;                         // 拎包袱时，手（鼠标）在包袱底部上方多高
     readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
+    static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(10),      // 系统计时精度约 15.6 毫秒，写 16 只有 39 帧，写 10 能到 60 多
+        Slow = TimeSpan.FromMilliseconds(250);                           // 躲着的时候只要看看能不能出来
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly Sprite sprite;
     WF.NotifyIcon tray;
@@ -155,7 +158,7 @@ class Program
         {
             if (!first)
             {
-                if (Array.IndexOf(args, "--updated") < 0) return;
+                if (Array.IndexOf(args, "--updated") < 0) { Knock(); return; }
                 try { if (!mutex.WaitOne(15000)) return; }    // 刚更新完，等旧的那个退出
                 catch (AbandonedMutexException) { }
             }
@@ -168,8 +171,25 @@ class Program
                 app.Run();
                 p.tray.Dispose();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "claudepet 出错了"); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "claudepet " + Words.T("出错了")); }
         }
+    }
+
+    // 已经开着一个了：让它打开设置
+    const string Door = "claudepet-open-settings";
+    static void Knock()
+    {
+        EventWaitHandle bell;
+        if (!EventWaitHandle.TryOpenExisting(Door, out bell)) return;
+        using (bell) { Native.AllowSetForegroundWindow(-1); bell.Set(); }
+    }
+
+    EventWaitHandle bell;
+    RegisteredWaitHandle ringing;                   // 留着，不然会被回收
+    void Answer()
+    {
+        bell = new EventWaitHandle(false, EventResetMode.AutoReset, Door);
+        ringing = ThreadPool.RegisterWaitForSingleObject(bell, (s, late) => petWin.Dispatcher.BeginInvoke(new Action(ShowPanel)), null, -1, false);
     }
 
     Program() { sprite = Sprite.Load(); }
@@ -201,6 +221,7 @@ class Program
         UpdateBounds();
 
         BuildTray();
+        Answer();
         WatchUpdates();
         petWin.MouseLeftButtonDown += OnDown;
         petWin.MouseLeftButtonUp += (s, e) => Release();
@@ -227,7 +248,7 @@ class Program
         globeWin.MouseRightButtonUp += (s, e) => ShowMenu();
         globeWin.Cursor = Cursors.Hand;
 
-        timer.Interval = TimeSpan.FromMilliseconds(10);     // 系统计时精度约 15.6 毫秒，写 16 只有 39 帧，写 10 能到 60 多
+        timer.Interval = Quick;
         timer.Tick += (s, e) => Tick();
         timer.Start();
     }
@@ -235,11 +256,11 @@ class Program
     void WatchUpdates()
     {
         Action<Action> here = a => petWin.Dispatcher.BeginInvoke(a);
-        Updates.Changed = () => here(() => { pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); });
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次；没连上就过十分钟再试
+        Updates.Changed = () => here(() => { if (Updates.Now == Updates.Is.Failed) t.Interval = TimeSpan.FromMinutes(10); pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); });
         Updates.Restart = () => here(() => { tray.Visible = false; Application.Current.Shutdown(); });
         Updates.Tidy();
         Startup.Follow();
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次
         t.Tick += (s, e) => { t.Interval = TimeSpan.FromHours(4); if (my.Updates && Updates.Now != Updates.Is.Found) Updates.Check(); };
         t.Start();
     }
@@ -373,30 +394,15 @@ class Program
         my.TwoScreens = zones.Count > 1;
     }
 
-    // 前台窗口铺满桌宠所在的屏幕（游戏、全屏视频）时先躲起来
-    bool FullscreenApp()
-    {
-        IntPtr h = Native.GetForegroundWindow();
-        if (h == IntPtr.Zero || h == petWin.Handle) return false;
-        var cls = new StringBuilder(64);
-        Native.GetClassName(h, cls, 64);
-        string c = cls.ToString();
-        if (c == "Progman" || c == "WorkerW" || c == "XamlExplorerHostIslandWindow" || c == "Windows.UI.Core.CoreWindow") return false;
-        Native.RECT r;
-        if (!Native.GetWindowRect(h, out r)) return false;
-        var b = CurrentScreen().Bounds;
-        return r.L <= b.Left && r.T <= b.Top && r.R >= b.Right && r.B >= b.Bottom;
-    }
-
     void Tick()
     {
         double now = clock.Elapsed.TotalSeconds, dt = Math.Min(.05, now - last);
         last = now;
         if (menu != null && WF.Control.MouseButtons != WF.MouseButtons.None && !menu.IsMouseOver) menu.Shut();      // 点了别处就收起来
-        if (frame++ % 15 == 0)
+        if (hidden || frame++ % 15 == 0)
         {
             if (panel != null && panel.Tab == 0) panel.Redraw();             // 雪人能不能打包、展开会变
-            bool full = !pet.Dragging && FullscreenApp();
+            bool full = !pet.Dragging && Desktop.Taken(CurrentScreen().Bounds, petWin.Handle, snowWin.Handle, globeWin.Handle);      // 全屏的游戏、视频：先躲起来
             if (full != hidden)
             {
                 hidden = full;
@@ -411,6 +417,8 @@ class Program
                 pet.SetPlatforms(Desktop.Scan(U, petWin.Handle, snowWin.Handle, globeWin.Handle));
             }
         }
+        var pace = hidden && menu == null ? Slow : Quick;
+        if (timer.Interval != pace) timer.Interval = pace;
         if (hidden) return;
 
         var cur = WF.Cursor.Position;

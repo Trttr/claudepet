@@ -31,6 +31,41 @@ static class Desktop
         return r.R > r.L && r.B > r.T;
     }
 
+    // 这块屏幕是不是被全屏的程序占着：正在用的窗口，或者这块屏幕上最前面的普通窗口
+    public static bool Taken(System.Drawing.Rectangle b, params IntPtr[] own)
+    {
+        IntPtr front = Native.GetForegroundWindow();
+        if (front != IntPtr.Zero && Array.IndexOf(own, front) < 0 && !Shell(front) && Fills(front, b)) return true;
+        bool taken = false;
+        EnumWindows((h, l) =>
+        {
+            Native.RECT r;
+            if (Array.IndexOf(own, h) >= 0 || GetWindowTextLength(h) == 0) return true;
+            if ((Native.GetWindowLong(h, -20) & (0x80 | 0x20 | 0x08 | 0x08000000)) != 0) return true;      // 工具条、穿透层、一直在最前面的（可能是看不见的）
+            if (Shell(h) || !Rect(h, out r)) return true;
+            if (r.R <= b.Left || r.L >= b.Right || r.B <= b.Top || r.T >= b.Bottom) return true;            // 在别的屏幕上
+            taken = Fills(h, b);
+            return false;
+        }, IntPtr.Zero);
+        return taken;
+    }
+
+    static bool Shell(IntPtr h)
+    {
+        var s = new StringBuilder(64);
+        Native.GetClassName(h, s, 64);
+        string c = s.ToString();
+        return c == "Progman" || c == "WorkerW" || c == "XamlExplorerHostIslandWindow" || c == "Windows.UI.Core.CoreWindow";
+    }
+
+    // 铺满屏幕。没有任务栏的屏幕上，最大化的窗口也会铺满，但它有标题栏，边框还会伸到屏幕外面一点，那不算
+    static bool Fills(IntPtr h, System.Drawing.Rectangle b)
+    {
+        Native.RECT r;
+        if (!Native.GetWindowRect(h, out r) || r.L > b.Left || r.T > b.Top || r.R < b.Right || r.B < b.Bottom) return false;
+        return !(IsZoomed(h) && (Native.GetWindowLong(h, -16) & 0xC00000) == 0xC00000 && r.L < b.Left && r.T < b.Top);
+    }
+
     public static List<Plat> Scan(double unit, params IntPtr[] own)
     {
         var wins = new List<Win>();                           // 从最前面到最后面
