@@ -10,8 +10,8 @@ using System.Web.Script.Serialization;
 
 [assembly: AssemblyTitle(Words.App)]
 [assembly: AssemblyProduct("claudepet")]                      // 更新时要核对，不能改
-[assembly: AssemblyVersion("1.4.3.0")]
-[assembly: AssemblyFileVersion("1.4.3.0")]
+[assembly: AssemblyVersion("1.4.4.0")]
+[assembly: AssemblyFileVersion("1.4.4.0")]
 
 // 能下载更新的网站
 class Site

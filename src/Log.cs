@@ -14,7 +14,7 @@ class Log
 
     // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
-        new Log { V = new Version(1, 4, 4), Zh = new[] {
+        new Log { V = new Version(1, 4, 4), Day = "2026.12.26", Zh = new[] {
             "修复从 Gitee 下载较慢时更新失败。" }, En = new[] {
             "Fixed updates failing when Gitee is slow." },
             Joke = new[] { "上一版的路绕得有点远。", "The last detour was a little too long." } },
