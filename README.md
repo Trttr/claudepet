@@ -12,7 +12,7 @@ Windows 10 or 11. No installation is needed.
 
 ## Usage
 
-1. Download `claudepet.exe` from the [latest release](https://github.com/Trttr/claudepet/releases/latest). `claudepet.zip` contains the same program with a user guide.
+1. Download `claudepet.exe` from the [latest release](https://github.com/Trttr/claudepet/releases/latest). `claudepet.zip` contains the same program with a user guide. The same files are on [Gitee](https://gitee.com/Trttr/brickpet/releases).
 2. Run `claudepet.exe`.
 3. The program is not digitally signed, so Windows may show "Windows protected your PC". Select **More info**, then **Run anyway**, or [build it from source](#building).
 
@@ -91,7 +91,7 @@ Settings and the fish log are saved in `settings.txt` next to the program.
 
 ## Updates
 
-The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **General** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
+The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **General** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. When GitHub cannot be reached, Gitee is used instead. Only files signed by the author are installed. Automatic checks can be turned off.
 
 **Changelog** in the same place lists the changes in each version, including a new version before it is installed.
 
@@ -115,7 +115,7 @@ Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4
 
 ## Privacy
 
-The only network access is to GitHub, to check for and download updates. No personal data is sent. The following is read locally and not stored:
+The only network access is to GitHub, or to Gitee when GitHub cannot be reached, to check for and download updates. No personal data is sent. The following is read locally and not stored:
 
 - window positions, to walk on windows
 - music playback state and volume, to follow the music
@@ -147,7 +147,7 @@ Windows 10 或 11，无需安装。
 
 ## 使用方法
 
-1. 从[最新版本](https://github.com/Trttr/claudepet/releases/latest)下载 `claudepet.exe`。`claudepet.zip` 内是同一个程序，另附说明书。
+1. 从[最新版本](https://github.com/Trttr/claudepet/releases/latest)下载 `claudepet.exe`。`claudepet.zip` 内是同一个程序，另附说明书。无法访问 GitHub 时，可以从 [Gitee](https://gitee.com/Trttr/brickpet/releases) 下载，文件相同。
 2. 运行 `claudepet.exe`。
 3. 程序没有数字签名，Windows 可能提示“Windows 已保护你的电脑”。选择**更多信息**，再选择**仍要运行**，或[自行编译](#编译)。
 
@@ -226,7 +226,7 @@ Windows 10 或 11，无需安装。
 
 ## 更新
 
-程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**通用**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
+程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**通用**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。无法连接 GitHub 时改用 Gitee。只安装带有作者签名的文件。自动检查可以关闭。
 
 同一处的**更新日志**列出各版本的改动，也包括尚未安装的新版本。
 
@@ -250,7 +250,7 @@ Windows 10 或 11，无需安装。
 
 ## 隐私
 
-程序只在检查和下载更新时访问 GitHub，不发送个人信息。以下信息仅在本地读取，不保存：
+程序只在检查和下载更新时访问 GitHub，无法连接时访问 Gitee，不发送个人信息。以下信息仅在本地读取，不保存：
 
 - 窗口位置，用于在窗口上行走
 - 音乐播放状态和音量，用于跟随音乐

@@ -14,6 +14,10 @@ class Log
 
     // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
+        new Log { V = new Version(1, 4, 3), Zh = new[] {
+            "连不上 GitHub 时，改用 Gitee 更新。", "更新文件增加签名检查。" }, En = new[] {
+            "Updates use Gitee when GitHub is unreachable.", "Update files are now signed." },
+            Joke = new[] { "本次更新绕了一点路。", "This update took a small detour." } },
         new Log { V = new Version(1, 4, 2), Day = "2026.12.25", Zh = new[] {
             "改名为 BrickPet。", "设置新增关于页，标签页重新排序。", "修复托盘菜单有时打不开。" }, En = new[] {
             "Renamed to BrickPet.", "Settings: added an About page and new tab order.", "Fixed the tray menu closing by itself." },

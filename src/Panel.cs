@@ -294,8 +294,8 @@ partial class PixelPanel : PixelPage
             g.Text(Words.T(facts[i * 2]), Pix.Faint, 103, 75 + i * 18);
             g.Text(facts[i * 2 + 1], Pix.Ink, 103 + wide, 75 + i * 18);
         }
-        Button(g, Words.T("项目主页"), 8, 137, 115, 21, true, () => Visit("https://github.com/Trttr/claudepet"));
-        Button(g, Words.T("反馈问题"), 127, 137, 115, 21, true, () => Visit("https://github.com/Trttr/claudepet/issues"));
+        Button(g, Words.T("项目主页"), 8, 137, 115, 21, true, () => Visit(Updates.Web));
+        Button(g, Words.T("反馈问题"), 127, 137, 115, 21, true, () => Visit(Updates.Web + "/issues"));
         Small(Words.T("非官方作品，与 Anthropic 无关。"), Pix.Faint, 10, 166);
         Small(Words.T("形象基于 Clawd，归 Anthropic 所有。"), Pix.Faint, 10, 177);
     }
