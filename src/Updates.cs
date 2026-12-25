@@ -10,8 +10,8 @@ using System.Web.Script.Serialization;
 
 [assembly: AssemblyTitle(Words.App)]
 [assembly: AssemblyProduct("claudepet")]                      // 更新时要核对，不能改
-[assembly: AssemblyVersion("1.4.1.0")]
-[assembly: AssemblyFileVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyFileVersion("1.4.2.0")]
 
 // 更新：去 GitHub 看最新发布的版本号，点了才下载。除了普通的网页请求，不发送任何东西
 static class Updates

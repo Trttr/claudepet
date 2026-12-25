@@ -14,7 +14,7 @@ class Log
 
     // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
-        new Log { V = new Version(1, 4, 2), Zh = new[] {
+        new Log { V = new Version(1, 4, 2), Day = "2026.12.25", Zh = new[] {
             "改名为 BrickPet。", "设置新增关于页，标签页重新排序。", "修复托盘菜单有时打不开。" }, En = new[] {
             "Renamed to BrickPet.", "Settings: added an About page and new tab order.", "Fixed the tray menu closing by itself." },
             Joke = new[] { "托盘菜单已接受批评教育。", "The tray menu has been spoken to." } },
