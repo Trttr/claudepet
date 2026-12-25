@@ -72,7 +72,8 @@ class PixelMenu : PixelWindow
     static readonly string[] Tick = { "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...." };
     readonly Action settings, book, quit, relabel;
     readonly Point at;
-    bool open, closing;
+    readonly System.Diagnostics.Stopwatch age = System.Diagnostics.Stopwatch.StartNew();
+    bool open, closing, ready;
 
     public PixelMenu(double dpi, Point at, Action settings, Action book, Action relabel, Action quit) : base("claudepet menu", dpi)
     {
@@ -141,7 +142,25 @@ class PixelMenu : PixelWindow
 
     public void Shut() { if (closing) return; closing = true; Close(); }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { closing = true; base.OnClosing(e); }
-    protected override void OnDeactivated(EventArgs e) { base.OnDeactivated(e); Shut(); }
+
+    // 从任务栏的隐藏图标里打开时，那个小面板收起来会把焦点还给别的窗口。刚打开就失去焦点不算，再要回来
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        if (age.ElapsedMilliseconds > 700) Shut();
+        else if (!closing) Dispatcher.BeginInvoke(new Action(() => { if (!closing) Native.SetForegroundWindow(Handle); }));
+    }
+
+    // 点了别处就收起来。打开时按着的那一下不算
+    public void Watch()
+    {
+        bool down = false;
+        foreach (int key in new[] { 1, 2, 4 }) if (Native.GetAsyncKeyState(key) < 0) down = true;
+        if (!down) { ready = true; return; }
+        Native.RECT r;
+        var c = WF.Cursor.Position;
+        if (ready && Native.GetWindowRect(Handle, out r) && (c.X < r.L || c.X >= r.R || c.Y < r.T || c.Y >= r.B)) Shut();
+    }
 }
 
 // 有标题栏的窗口：设置和图鉴
@@ -193,7 +212,7 @@ partial class PixelPanel : PixelPage
     double hue, sat, val;
     string dirty;
     int tab;
-    public int Tab { get { return tab; } set { tab = value; int h = tab == 2 ? 238 : 216; MoreHigh(ref h); High = h; } }
+    public int Tab { get { return tab; } set { tab = value; int h = tab == 0 ? 238 : 216; MoreHigh(ref h); High = h; } }
 
     // 自己编译时可以另外加标签页；没有加就什么都不做
     partial void MoreTabs(List<string> names);
@@ -213,7 +232,7 @@ partial class PixelPanel : PixelPage
     {
         Frame(g);
 
-        var tabs = new List<string> { "动作", "外观", "习惯" };
+        var tabs = new List<string> { "通用", "动作", "外观", "关于" };
         MoreTabs(tabs);
         int step = 237 / tabs.Count;
         for (int i = 0; i < tabs.Count; i++)
@@ -224,10 +243,10 @@ partial class PixelPanel : PixelPage
             g.Block(me ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
             g.Fill(me ? Pix.Clay : Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             g.Center(Words.T(tabs[i]), me ? Pix.White : Pix.Ink, r);
-            if (i == 2 && Updates.Now == Updates.Is.Found) g.Block(me ? Pix.White : Pix.Clay, r.Right - 9, r.Y + 4, 5, 5);
+            if (i == 0 && Updates.Now == Updates.Is.Found) g.Block(me ? Pix.White : Pix.Clay, r.Right - 9, r.Y + 4, 5, 5);
             Hot(r, () => Tab = n);
         }
-        if (Tab == 0) Actions(g); else if (Tab == 1) Looks(g); else if (Tab == 2) Habits(g); else MorePaint(g);
+        if (Tab == 0) General(g); else if (Tab == 1) Actions(g); else if (Tab == 2) Looks(g); else if (Tab == 3) About(g); else MorePaint(g);
     }
 
     void Actions(Pix g)
@@ -251,7 +270,8 @@ partial class PixelPanel : PixelPage
         }
     }
 
-    void Looks(Pix g)
+    // 现在的样子
+    void Portrait(Pix g)
     {
         g.Block(Pix.Ink, 8, 49, 84, 80);
         g.Fill(Pix.C(0x8FA3B5), 9, 50, 82, 78); g.Fill(Pix.C(0x7C90A3), 9, 116, 82, 12);
@@ -261,7 +281,32 @@ partial class PixelPanel : PixelPage
         var p = new int[40 * 38];
         small.CopyPixels(p, 160, 0);
         for (int i = 0; i < p.Length; i++) if (p[i] != 0) g.Fill(Color.FromArgb(p[i]), 10 + i % 40 * 2, 54 + i / 40 * 2, 2, 2);
+    }
 
+    void About(Pix g)
+    {
+        Portrait(g);
+        g.Text("claudepet", Pix.Ink, 103, 53);
+        var facts = new[] { "版本", Updates.Show(Updates.Mine), "作者", "Trttr", "许可证", "GPL v3" };
+        int wide = Math.Max(g.Wide(Words.T("版本")), Math.Max(g.Wide(Words.T("作者")), g.Wide(Words.T("许可证")))) + 10;
+        for (int i = 0; i < 3; i++)
+        {
+            g.Text(Words.T(facts[i * 2]), Pix.Faint, 103, 75 + i * 18);
+            g.Text(facts[i * 2 + 1], Pix.Ink, 103 + wide, 75 + i * 18);
+        }
+        Button(g, Words.T("项目主页"), 8, 137, 115, 21, true, () => Visit("https://github.com/Trttr/claudepet"));
+        Button(g, Words.T("反馈问题"), 127, 137, 115, 21, true, () => Visit("https://github.com/Trttr/claudepet/issues"));
+        Small(Words.T("非官方作品，与 Anthropic 无关。"), Pix.Faint, 10, 166);
+        Small(Words.T("形象基于 Clawd，归 Anthropic 所有。"), Pix.Faint, 10, 177);
+        g.Fill(Pix.Edge, 8, High - 21, Wide - 16, 1);
+        Small(Words.T("开发过程中没有方块受到伤害。"), Pix.Faint, 10, High - 15);
+    }
+
+    static void Visit(string page) { try { System.Diagnostics.Process.Start(page); } catch (Exception) { } }      // 没装浏览器
+
+    void Looks(Pix g)
+    {
+        Portrait(g);
         g.Text(Words.T("大小"), Pix.Faint, 101, 50);
         var names = new[] { "迷你", "小", "中", "大" };
         for (int i = 0; i < 4; i++)
@@ -325,7 +370,7 @@ partial class PixelPanel : PixelPage
         Hot(r, click);
     }
 
-    void Habits(Pix g)
+    void General(Pix g)
     {
         int more = my.Remind ? 22 : 0;                        // 打开时多一行：从几点到几点
         Toggle(g, 50, "早睡提醒", my.Remind, () => { my.Remind = !my.Remind; Set("remind"); }, more);

@@ -76,19 +76,20 @@ Right-click the pet and select **Fish log**. It lists the 39 kinds of fish and 3
 
 Right-click the pet and select **Settings**, or double-click the tray icon. The interface is available in English and Chinese. It follows the Windows display language until one is chosen from the right-click menu.
 
-<img src="docs/settings-en.png" width="840" alt="Settings: Actions, Looks and Habits">
+<img src="docs/settings-en.png" width="620" alt="Settings: General, Actions, Looks and About">
 
 | Tab | Options |
 | --- | --- |
+| General | Bedtime reminder and its hours, listening to music, staying in place, starting with Windows, checking for updates |
 | Actions | Start an animation; melt, pack or unpack the snow scene |
 | Looks | Size, hat, headphone colour |
-| Habits | Bedtime reminder and its hours, listening to music, staying in place, starting with Windows, checking for updates |
+| About | Version, author, license, links to the project page and issues |
 
 Settings and the fish log are saved in `settings.txt` next to the program.
 
 ## Updates
 
-The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **Habits** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
+The program checks GitHub for a new release shortly after it starts and every four hours. When one is available, the pet receives a letter and shows it every 30 minutes; clicking the pet while it has the letter opens the **General** tab, where the update can be installed. A dot also appears next to **Settings** in the menu. Nothing is installed without a click. Downloads are verified against the SHA-256 checksum published by GitHub. Automatic checks can be turned off.
 
 **Changelog** in the same place lists the changes in each version, including a new version before it is installed.
 
@@ -208,19 +209,20 @@ Windows 10 或 11，无需安装。
 
 右键点击宠物，选择**设置**，或双击托盘图标。界面支持中文和英文，默认跟随 Windows 显示语言，可以在右键菜单中切换。
 
-<img src="docs/settings-zh.png" width="840" alt="设置：动作、外观、习惯">
+<img src="docs/settings-zh.png" width="620" alt="设置：通用、动作、外观、关于">
 
 | 页面 | 选项 |
 | --- | --- |
+| 通用 | 早睡提醒及时段、跟听音乐、不乱走、开机启动、检查更新 |
 | 动作 | 触发动作；融化、打包或展开雪景 |
 | 外观 | 大小、帽子、耳机颜色 |
-| 习惯 | 早睡提醒及时段、跟听音乐、不乱走、开机启动、检查更新 |
+| 关于 | 版本、作者、许可证，项目主页和问题反馈的链接 |
 
 设置和图鉴记录保存在程序同目录的 `settings.txt` 中。
 
 ## 更新
 
-程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**习惯**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
+程序启动后不久会到 GitHub 检查新版本，之后每四小时检查一次。有新版本时，宠物会收到一封信，每 30 分钟展示一次；此时点击宠物会打开**通用**页，可在其中安装。菜单中的**设置**旁也会出现圆点。不点击就不会安装。下载的文件会与 GitHub 公布的 SHA-256 校验值核对。自动检查可以关闭。
 
 同一处的**更新日志**列出各版本的改动，也包括尚未安装的新版本。
 

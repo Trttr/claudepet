@@ -105,6 +105,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
@@ -399,10 +400,10 @@ class Program
     {
         double now = clock.Elapsed.TotalSeconds, dt = Math.Min(.05, now - last);
         last = now;
-        if (menu != null && WF.Control.MouseButtons != WF.MouseButtons.None && !menu.IsMouseOver) menu.Shut();      // 点了别处就收起来
+        if (menu != null) menu.Watch();
         if (hidden || frame++ % 15 == 0)
         {
-            if (panel != null && panel.Tab == 0) panel.Redraw();             // 雪人能不能打包、展开会变
+            if (panel != null && panel.Tab == 1) panel.Redraw();             // 雪人能不能打包、展开会变
             bool full = !pet.Dragging && Desktop.Taken(CurrentScreen().Bounds, petWin.Handle, snowWin.Handle, globeWin.Handle);      // 全屏的游戏、视频：先躲起来
             if (full != hidden)
             {
@@ -494,7 +495,7 @@ class Program
         pressed = false;
         petWin.ReleaseMouseCapture();
         if (pet.Dragging) pet.Drop(velX, velY);
-        else if (pet.Telling >= 0) { pet.Interrupt(); ShowPanel(); panel.Tab = 2; panel.Redraw(); }      // 正在说有新版本：点它就去更新
+        else if (pet.Telling >= 0) { pet.Interrupt(); ShowPanel(); panel.Tab = 0; panel.Redraw(); }      // 正在说有新版本：点它就去更新
         else pet.Poke();
     }
 
