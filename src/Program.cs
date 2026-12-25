@@ -79,7 +79,7 @@ class Overlay : Window
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true;
         WindowStartupLocation = WindowStartupLocation.Manual; Left = Top = -5000;
-        Title = "claudepet"; Content = View;
+        Title = Words.App; Content = View;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -173,7 +173,7 @@ class Program
                 app.Run();
                 p.tray.Dispose();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "claudepet " + Words.T("出错了")); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, Words.App + " " + Words.T("出错了")); }
         }
     }
 
@@ -537,7 +537,7 @@ class Program
     {
         tray = new WF.NotifyIcon {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location),
-            Text = "claudepet", Visible = true };
+            Text = Words.App, Visible = true };
         tray.MouseUp += (s, e) => { if (e.Button == WF.MouseButtons.Right) ShowMenu(); };
         tray.MouseDoubleClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) ShowPanel(); };
     }

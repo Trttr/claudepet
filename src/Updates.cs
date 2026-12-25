@@ -8,8 +8,8 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-[assembly: AssemblyTitle("claudepet")]
-[assembly: AssemblyProduct("claudepet")]
+[assembly: AssemblyTitle(Words.App)]
+[assembly: AssemblyProduct("claudepet")]                      // 更新时要核对，不能改
 [assembly: AssemblyVersion("1.4.1.0")]
 [assembly: AssemblyFileVersion("1.4.1.0")]
 

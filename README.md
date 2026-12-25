@@ -1,6 +1,6 @@
-# claudepet
+# BrickPet
 
-[English](#claudepet) | [中文](#中文)
+[English](#brickpet) | [中文](#中文)
 
 A pixel-art desktop pet for Windows. It walks on the desktop and on top of open windows, responds to the mouse, and performs a set of animations on its own.
 
@@ -17,6 +17,8 @@ Windows 10 or 11. No installation is needed.
 3. The program is not digitally signed, so Windows may show "Windows protected your PC". Select **More info**, then **Run anyway**, or [build it from source](#building).
 
 To exit, right-click the pet and select **Quit**.
+
+The project was formerly named claudepet. The repository and the program file keep that name so that earlier versions can still update.
 
 ## Mouse interaction
 
@@ -133,7 +135,7 @@ This is an unofficial project and is not affiliated with or endorsed by Anthropi
 
 # 中文
 
-[English](#claudepet) | [中文](#中文)
+[English](#brickpet) | [中文](#中文)
 
 Windows 像素风桌面宠物。可以在桌面和已打开的窗口上行走，响应鼠标操作，并会自动播放一系列动作。
 
@@ -150,6 +152,8 @@ Windows 10 或 11，无需安装。
 3. 程序没有数字签名，Windows 可能提示“Windows 已保护你的电脑”。选择**更多信息**，再选择**仍要运行**，或[自行编译](#编译)。
 
 退出：右键点击宠物，选择**退出**。
+
+本项目原名 claudepet。仓库和程序文件沿用原名，以便旧版本继续更新。
 
 ## 鼠标操作
 

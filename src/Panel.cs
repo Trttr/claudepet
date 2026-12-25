@@ -75,7 +75,7 @@ class PixelMenu : PixelWindow
     readonly System.Diagnostics.Stopwatch age = System.Diagnostics.Stopwatch.StartNew();
     bool open, closing, ready;
 
-    public PixelMenu(double dpi, Point at, Action settings, Action book, Action relabel, Action quit) : base("claudepet menu", dpi)
+    public PixelMenu(double dpi, Point at, Action settings, Action book, Action relabel, Action quit) : base(Words.App + " menu", dpi)
     {
         this.at = at; this.settings = settings; this.book = book; this.relabel = relabel; this.quit = quit;
         ShowInTaskbar = false; Topmost = true;
@@ -170,7 +170,7 @@ abstract class PixelPage : PixelWindow
     protected static readonly string[] Cross = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
     readonly string name;
 
-    protected PixelPage(string name, double dpi) : base("claudepet " + Words.T(name), dpi) { this.name = name; }
+    protected PixelPage(string name, double dpi) : base(Words.App + " " + Words.T(name), dpi) { this.name = name; }
 
     public void Open()
     {
@@ -182,7 +182,7 @@ abstract class PixelPage : PixelWindow
 
     protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Redraw(); }
 
-    public virtual void Relabel() { Title = "claudepet " + Words.T(name); Redraw(); }
+    public virtual void Relabel() { Title = Words.App + " " + Words.T(name); Redraw(); }
 
     protected override void Grip(Point p) { if (p.Y < 20) DragMove(); }
 
@@ -212,7 +212,7 @@ partial class PixelPanel : PixelPage
     double hue, sat, val;
     string dirty;
     int tab;
-    public int Tab { get { return tab; } set { tab = value; int h = tab == 0 ? 238 : 216; MoreHigh(ref h); High = h; } }
+    public int Tab { get { return tab; } set { tab = value; int h = tab == 0 ? 238 : tab == 3 ? 194 : 216; MoreHigh(ref h); High = h; } }
 
     // 自己编译时可以另外加标签页；没有加就什么都不做
     partial void MoreTabs(List<string> names);
@@ -286,7 +286,7 @@ partial class PixelPanel : PixelPage
     void About(Pix g)
     {
         Portrait(g);
-        g.Text("claudepet", Pix.Ink, 103, 53);
+        g.Text(Words.App, Pix.Ink, 103, 53);
         var facts = new[] { "版本", Updates.Show(Updates.Mine), "作者", "Trttr", "许可证", "GPL v3" };
         int wide = Math.Max(g.Wide(Words.T("版本")), Math.Max(g.Wide(Words.T("作者")), g.Wide(Words.T("许可证")))) + 10;
         for (int i = 0; i < 3; i++)
@@ -298,8 +298,6 @@ partial class PixelPanel : PixelPage
         Button(g, Words.T("反馈问题"), 127, 137, 115, 21, true, () => Visit("https://github.com/Trttr/claudepet/issues"));
         Small(Words.T("非官方作品，与 Anthropic 无关。"), Pix.Faint, 10, 166);
         Small(Words.T("形象基于 Clawd，归 Anthropic 所有。"), Pix.Faint, 10, 177);
-        g.Fill(Pix.Edge, 8, High - 21, Wide - 16, 1);
-        Small(Words.T("开发过程中没有方块受到伤害。"), Pix.Faint, 10, High - 15);
     }
 
     static void Visit(string page) { try { System.Diagnostics.Process.Start(page); } catch (Exception) { } }      // 没装浏览器
