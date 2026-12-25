@@ -20,7 +20,7 @@ concurrency:
 jobs:
   copy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
       GH_TOKEN: ${{ github.token }}
@@ -31,9 +31,10 @@ jobs:
         run: |
           git clone -q --bare "https://github.com/$GITHUB_REPOSITORY.git" repo
           cd repo
-          git config credential.helper '!f() { echo username=Trttr; echo "password=$GITEE_TOKEN"; }; f'
-          for i in 1 2 3 4; do
-            timeout 120 git push https://gitee.com/Trttr/brickpet.git main:main --tags && exit 0
+          git config credential.helper '!f() { echo username=Trttr; echo password=$GITEE_TOKEN; }; f'
+          # GitHub to Gitee is slow, about 25 KB a second. Only the first copy is large
+          for i in 1 2 3; do
+            timeout 700 git push https://gitee.com/Trttr/brickpet.git main:main --tags && exit 0
             sleep 15
           done
           exit 1
