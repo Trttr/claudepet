@@ -18,12 +18,12 @@ class View : FrameworkElement
 {
     readonly RenderTargetBitmap canvas;
     readonly double ox, oy;
-    BitmapSource shown;
+    WriteableBitmap shown;
     public Action<DrawingContext> Paint, PaintFront;          // PaintFront 画在照片前面
     public BitmapSource Photo;          // 举着的截图，按屏幕像素原样显示，不经过低分辨率画布
     public Rect PhotoAt;                // 在窗口里的位置（物理像素，含边框）
     public double PhotoFloor;           // 这条线以下的部分不画（插在任务栏里）
-    BitmapSource front;
+    WriteableBitmap front;
     double scale = 1;
     int border = 2;
 
@@ -39,12 +39,12 @@ class View : FrameworkElement
     {
         scale = dpi; border = px;
         Art.Render(canvas, ox, oy, Paint);
-        shown = Art.Enlarge(Art.Rotate(canvas, angle, ox / Art.Cell, (oy - 20) / Art.Cell), px, 96 * dpi);
-        front = null;
-        if (Photo != null && PaintFront != null)
+        shown = Art.Enlarge(Art.Rotate(canvas, angle, ox / Art.Cell, (oy - 20) / Art.Cell), px, 96 * dpi, shown);
+        if (Photo == null || PaintFront == null) front = null;
+        else
         {
             Art.Render(canvas, ox, oy, PaintFront);
-            front = Art.Enlarge(canvas, px, 96 * dpi);
+            front = Art.Enlarge(canvas, px, 96 * dpi, front);
         }
         InvalidateVisual();
     }

@@ -126,7 +126,7 @@ abstract class PixelWindow : W.Window
             var d = b.LockBits(new Rectangle(0, 0, Wide, High), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
             var low = BitmapSource.Create(Wide, High, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, d.Scan0, d.Stride * High, d.Stride);
             b.UnlockBits(d);
-            image.Source = Art.Enlarge(low, Scale, 96 * Dpi);
+            image.Source = Art.Enlarge(low, Scale, 96 * Dpi, image.Source as WriteableBitmap);
         }
         using (var b = Fine())
         {

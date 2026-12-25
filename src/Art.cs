@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -163,25 +164,32 @@ static class Art
         return b;
     }
 
-    // 逐像素放大 n 倍，每个像素都是硬边方块
-    public static BitmapSource Enlarge(BitmapSource src, int n, double dpi)
+    static int[] small = new int[0], line = new int[0];       // 放大时用的，反复用，只会变大。只在界面线程里用
+
+    // 逐像素放大 n 倍，每个像素都是硬边方块。old 是上次返回的那张，大小没变就直接改它，不再新建
+    public static WriteableBitmap Enlarge(BitmapSource src, int n, double dpi, WriteableBitmap old = null)
     {
         int w = src.PixelWidth, h = src.PixelHeight, W = w * n;
-        var a = new int[w * h];
-        var b = new int[W * h * n];
-        src.CopyPixels(a, w * 4, 0);
-        for (int y = 0; y < h; y++)
+        if (small.Length < w * h) small = new int[w * h];
+        if (line.Length < W) line = new int[W];
+        src.CopyPixels(small, w * 4, 0);
+        var r = old != null && old.PixelWidth == W && old.PixelHeight == h * n && old.DpiX == dpi ? old : new WriteableBitmap(W, h * n, dpi, dpi, PixelFormats.Pbgra32, null);
+        r.Lock();
+        try
         {
-            int row = y * n * W;
-            for (int x = 0; x < w; x++)
+            IntPtr to = r.BackBuffer;
+            for (int y = 0; y < h; y++)
             {
-                int c = a[y * w + x];
-                if (c != 0) for (int i = 0; i < n; i++) b[row + x * n + i] = c;
+                for (int x = 0, o = 0; x < w; x++)
+                {
+                    int c = small[y * w + x];                 // 透明的也要写，上一帧的像素还留在里面
+                    for (int i = 0; i < n; i++) line[o++] = c;
+                }
+                for (int j = 0; j < n; j++) { Marshal.Copy(line, 0, to, W); to += r.BackBufferStride; }
             }
-            for (int j = 1; j < n; j++) Array.Copy(b, row, b, row + j * W, W);
+            r.AddDirtyRect(new Int32Rect(0, 0, W, h * n));
         }
-        var r = BitmapSource.Create(W, h * n, dpi, dpi, PixelFormats.Pbgra32, null, b, W * 4);
-        r.Freeze();
+        finally { r.Unlock(); }
         return r;
     }
 
