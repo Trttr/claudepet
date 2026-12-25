@@ -135,14 +135,14 @@ static class Updates
     {
         var order = new List<Site>(Sites);
         order.Remove(at); order.Insert(0, at);
-        order.Add(order[order.Count - 1]);                    // 最后一个多试一次
+        order.Add(at);                                        // 都不行，再回来试一次，这次多等一会儿
         for (int i = 0; i < order.Count; i++)
         {
             bool last = i == order.Count - 1;
             try
             {
                 if (i > 0 && !Read(Text(order[i].Api), order[i])) throw new InvalidDataException();       // 那边还没有新版本
-                Fetch(url, fresh, i > 0 ? 300 : Patience);
+                Fetch(url, fresh, i == 0 && at == Sites[0] ? Patience : 300);
                 Verify(fresh, Text(sign));
                 at = order[i];
                 return;
