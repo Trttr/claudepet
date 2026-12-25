@@ -18,7 +18,7 @@ static class Words
         { "帽子", "Hat" }, { "耳机颜色", "Headphones" }, { "自定义", "Custom" }, { "从", "From" }, { "到", "to" },
         { "早睡提醒", "Bedtime reminder" }, { "跟听音乐", "Listen along" }, { "不乱走", "Stay put" },
         { "开机启动", "Start with Windows" }, { "检查更新", "Check for updates" }, { "版本", "Version" }, { "立即检查", "Check now" }, { "检查中", "Checking" },
-        { "已是最新", "Up to date" }, { "更新到", "Update to" }, { "下载中", "Loading" }, { "没连上", "Try again" }, { "出错了", "error" }, { "作者", "Author" }, { "许可证", "License" }, { "项目主页", "Project page" }, { "反馈问题", "Report a bug" },
+        { "已是最新", "Up to date" }, { "更新到", "Update to" }, { "下载中", "Loading" }, { "连接失败", "Try again" }, { "出错了", "error" }, { "作者", "Author" }, { "许可证", "License" }, { "项目主页", "Project page" }, { "反馈问题", "Report a bug" },
         { "非官方作品，与 Anthropic 无关。", "Unofficial. Not affiliated with Anthropic." }, { "形象基于 Clawd，归 Anthropic 所有。", "The character is based on Clawd, which belongs to Anthropic." }, { "更新日志", "Changelog" }, { "新版本", "New version" },
         { "沙丁鱼", "Sardine" }, { "霓虹灯鱼", "Neon tetra" }, { "金鱼", "Goldfish" }, { "小丑鱼", "Clownfish" }, { "锦鲤", "Koi" }, { "蓝吊", "Blue tang" },
         { "神仙鱼", "Angelfish" }, { "河豚", "Pufferfish" }, { "虹鳟", "Rainbow trout" }, { "鲶鱼", "Catfish" }, { "比目鱼", "Flounder" }, { "斗鱼", "Betta" },

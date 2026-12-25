@@ -258,7 +258,7 @@ class Program
     void WatchUpdates()
     {
         Action<Action> here = a => petWin.Dispatcher.BeginInvoke(a);
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次；没连上就过十分钟再试
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };      // 启动半分钟后看一次，以后每四小时一次；连接失败就过十分钟再试
         Updates.Changed = () => here(() => { if (Updates.Now == Updates.Is.Failed) t.Interval = TimeSpan.FromMinutes(10); pet.News = Updates.Now == Updates.Is.Found; if (panel != null) panel.Redraw(); if (log != null) log.Again(); });
         Updates.Restart = () => here(() => { tray.Visible = false; Application.Current.Shutdown(); });
         Updates.Tidy();

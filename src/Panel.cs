@@ -386,7 +386,7 @@ partial class PixelPanel : PixelPage
         Button(g, Words.T("更新日志"), 16, y + 23, 98, 19, true, () => my.Do("log"));
         var now = Updates.Now;
         string say = now == Updates.Is.Found ? Words.T("更新到") + " " + Updates.Show(Updates.Next)
-            : Words.T(now == Updates.Is.Checking ? "检查中" : now == Updates.Is.Loading ? "下载中" : now == Updates.Is.Latest ? "已是最新" : now == Updates.Is.Failed ? "没连上" : "立即检查");
+            : Words.T(now == Updates.Is.Checking ? "检查中" : now == Updates.Is.Loading ? "下载中" : now == Updates.Is.Latest ? "已是最新" : now == Updates.Is.Failed ? "连接失败" : "立即检查");
         Button(g, say, Wide - 114, y + 23, 98, 19, now != Updates.Is.Checking && now != Updates.Is.Loading, () => my.Do("update"));
         if (now == Updates.Is.Found) g.Block(Pix.Clay, Wide - 23, y + 26, 5, 5);
     }
