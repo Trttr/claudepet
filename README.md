@@ -56,6 +56,10 @@ The project was formerly named claudepet. The repository and the program file ke
 <td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="Jump"><br><b>Jump</b><br>Jumps in place</td>
 <td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="Wave"><br><b>Wave</b><br>Raises a hand</td>
 </tr>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/roast.gif" width="248" alt="Roast marshmallows"><br><b>Roast marshmallows</b><br>Golden or burnt</td>
+<td align="center" valign="top" width="270"><img src="docs/read.gif" width="248" alt="Read"><br><b>Read</b><br>A maths book or a coding book</td>
+</tr>
 </table>
 
 **Fish**: catches one of 39 kinds of fish, or a piece of junk. Catches are recorded in the [fish log](#fish-log).
@@ -190,6 +194,10 @@ Windows 10 或 11，无需安装。
 <td align="center" valign="top" width="270"><img src="docs/hat.gif" width="248" alt="掉落"><br><b>掉落</b><br>从高处落下后帽子滑落</td>
 <td align="center" valign="top" width="270"><img src="docs/jump.gif" width="248" alt="跳跃"><br><b>跳跃</b><br>原地跳跃</td>
 <td align="center" valign="top" width="270"><img src="docs/wave.gif" width="248" alt="打招呼"><br><b>打招呼</b><br>挥手</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="270"><img src="docs/roast.gif" width="248" alt="烤棉花糖"><br><b>烤棉花糖</b><br>烤成金黄色，或者烤焦</td>
+<td align="center" valign="top" width="270"><img src="docs/read.gif" width="248" alt="看书"><br><b>看书</b><br>数学书或编程书</td>
 </tr>
 </table>
 

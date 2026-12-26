@@ -212,7 +212,7 @@ partial class PixelPanel : PixelPage
     double hue, sat, val;
     string dirty;
     int tab;
-    public int Tab { get { return tab; } set { tab = value; int h = tab == 0 ? 238 : tab == 3 ? 194 : 216; MoreHigh(ref h); High = h; } }
+    public int Tab { get { return tab; } set { tab = value; int h = tab == 0 ? 238 : tab == 3 ? 194 : tab == 1 ? 120 + Rows * 24 : 216; MoreHigh(ref h); High = h; } }
 
     // 自己编译时可以另外加标签页；没有加就什么都不做
     partial void MoreTabs(List<string> names);
@@ -249,16 +249,24 @@ partial class PixelPanel : PixelPage
         if (Tab == 0) General(g); else if (Tab == 1) Actions(g); else if (Tab == 2) Looks(g); else if (Tab == 3) About(g); else MorePaint(g);
     }
 
+    int Rows { get { return (Tasks().Count + 2) / 3; } }
+
+    List<string[]> Tasks()
+    {
+        var list = new List<string[]> {
+            new[] { "堆雪人", "snow" }, new[] { "去散步", "walk" }, new[] { "爬窗口", "climb" }, new[] { "滑雪橇", "skate" }, new[] { "跳一跳", "jump" },
+            new[] { "打招呼", "wave" }, new[] { "睡一会儿", "sleep" }, new[] { "拔时间", "clock" }, new[] { "听歌", "listen" }, new[] { "写代码", "code" }, new[] { "钓鱼", "fish" }, new[] { "烤棉花糖", "roast" }, new[] { "看书", "read" } };
+        if (my.TwoScreens) list.Add(new[] { "去另一屏", "cross" });
+        return list;
+    }
+
     void Actions(Pix g)
     {
         g.Text(Words.T("让它去做"), Pix.Faint, 9, 50);
-        var list = new List<string[]> {
-            new[] { "堆雪人", "snow" }, new[] { "去散步", "walk" }, new[] { "爬窗口", "climb" }, new[] { "滑雪橇", "skate" }, new[] { "跳一跳", "jump" },
-            new[] { "打招呼", "wave" }, new[] { "睡一会儿", "sleep" }, new[] { "拔时间", "clock" }, new[] { "听歌", "listen" }, new[] { "写代码", "code" }, new[] { "钓鱼", "fish" } };
-        if (my.TwoScreens) list.Add(new[] { "去另一屏", "cross" });
-        Grid(g, list, 65);
-        g.Text(Words.T("雪人"), Pix.Faint, 9, 167);
-        Grid(g, new List<string[]> { new[] { "融化", "melt" }, new[] { "打包", "pack" }, new[] { "展开", "unpack" } }, 182);
+        Grid(g, Tasks(), 65);
+        int y = 71 + Rows * 24;
+        g.Text(Words.T("雪人"), Pix.Faint, 9, y);
+        Grid(g, new List<string[]> { new[] { "融化", "melt" }, new[] { "打包", "pack" }, new[] { "展开", "unpack" } }, y + 15);
     }
 
     void Grid(Pix g, List<string[]> list, int top)

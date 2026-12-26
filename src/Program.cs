@@ -443,7 +443,7 @@ class Program
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;
-        if (sincePaint < (pet.Loose || pet.Lap > 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
+        if (sincePaint < (pet.Loose || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
             && !(pet.Globe != null && (pet.Globe.Held || pet.Globe.VY > 0)) && !(pet.Scene != null && pet.Scene.VY > 0)) return;
         sincePaint = 0;
 

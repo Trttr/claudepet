@@ -228,6 +228,9 @@ static class Art
         if (p.Wind >= 0) DrawWind(dc, p);
         if (p.Pool > 0) DrawPool(dc, p);
         if (p.Rod > 0) DrawRod(dc, p);
+        if (p.Logs > 0 || p.Out >= 0) DrawFire(dc, p);
+        if (p.Stick > 0) DrawStick(dc, p);
+        if (p.Chair) DrawChair(dc, p);
         double hop = Q(p.Hop);
         if (hop > 0) dc.PushTransform(new TranslateTransform(0, -hop));
         if (p.Catch != null && p.CatchBack) DrawCatch(dc, s, p);
@@ -242,11 +245,20 @@ static class Art
         if (p.Both > 0) DrawGrip(dc, s, p);
         if (p.Catch != null && !p.CatchBack) DrawCatch(dc, s, p);
         if (p.Tuck != 0) DrawTuck(dc, s, p);
+        if (p.Lens > 0 || p.Paw) DrawLens(dc, s, p);
+        if (p.Book > 0) DrawBook(dc, s, p);
+        if (p.Twig > 0) DrawTwig(dc, p);
+        if (p.AtMouth) DrawMallow(dc, p, Math.Round(p.BedSide * p.TipX / Cell), Math.Round(p.TipY / Cell));
+        if (p.Broke >= 0) DrawBroken(dc, p);
+        if (p.Poof >= 0) DrawChairPuff(dc, p);
         if (hop > 0) dc.Pop();
         if (p.Stars) Stars(dc, p, true);
         foreach (var b in p.Bits)
             if (b.Sled) continue;
             else if (b.Ribbon) DrawRibbon(dc, b);
+            else if (b.Ember) Dot(dc, b.Age < b.Life * .5 ? Flame['y'] : Flame['o'], b.X, b.Y);
+            else if (b.Smoke) DrawSmoke(dc, b);
+            else if (b.Bubble) DrawBubble(dc, b);
             else if (b.Sweat)
             {
                 dc.DrawRectangle(Pal['z'], null, new Rect(Q(b.X), Q(b.Y), Cell, Cell * 2));
@@ -446,6 +458,324 @@ static class Art
         var m = CodeLines[line % CodeLines.Length];
         for (int n = 1; n < m.Length; n += 2) sum += m[n];
         return sum;
+    }
+
+    // ---------- 看书 ----------
+    static readonly Dictionary<char, Brush> Study = new Dictionary<char, Brush> {
+        { 'k', B("#16352C") }, { 'g', B("#2C6A56") }, { 'l', B("#45917A") }, { 's', B("#1F4E40") }, { 'n', B("#E0B04A") }, { 'w', B("#5E3B24") },
+        { 'c', B("#8C2F3C") }, { 'C', B("#A8424E") }, { 'q', B("#4E1922") }, { 'a', B("#2B5C96") }, { 'A', B("#4580BE") }, { 'z', B("#17335A") }, { 'y', B("#F2C14E") }, { 'p', B("#FFFAF0") }, { 'P', B("#D9CDB8") } };
+
+    static void Boxes(DrawingContext dc, char c, params double[] a) { for (int i = 0; i < a.Length; i += 4) Box(dc, Study[c], a[i], a[i + 1], a[i + 2], a[i + 3]); }
+
+    // 一把扶手椅，正对着前面。左右对称，只写右半边
+    static void DrawChair(DrawingContext dc, Pet p)
+    {
+        Boxes(dc, 'w', -13, -2, 3, 2, 10, -2, 3, 2);
+        Boxes(dc, 'k', -10, -29, 20, 1, -12, -28, 24, 1, -13, -27, 26, 25);               // 靠背
+        Boxes(dc, 'g', -10, -28, 20, 1, -12, -27, 24, 22);
+        Boxes(dc, 'l', -10, -28, 20, 1, -12, -27, 2, 1, 10, -27, 2, 1);
+        Boxes(dc, 's', -12, -13, 24, 8);
+        for (int i = 0; i < 4; i++) Boxes(dc, 'n', -12, -25 + i * 3, 1, 1, 11, -25 + i * 3, 1, 1);
+        double low = Math.Round(p.Dent / Cell), top = -10 + low;                          // 坐垫：中间压下去，两边鼓起来
+        Boxes(dc, 'k', -11, top - 1, 22, 9 - low);
+        Boxes(dc, 'g', -10, top, 20, 5 - low + 1); Boxes(dc, 'l', -10, top, 20, 1); Boxes(dc, 's', -10, -4, 20, 1); Boxes(dc, 'g', -10, -3, 20, 1);
+        if (low > 0) foreach (int x in new[] { -11, 9 }) { Boxes(dc, 'k', x, top - 2, 2, 1); Boxes(dc, 'l', x, top - 1, 2, 1); }
+        foreach (int d in new[] { -1, 1 })                                                // 扶手
+        {
+            double x = d < 0 ? -17 : 10;
+            Boxes(dc, 'k', x + 1, -14, 5, 1, x, -13, 7, 11);
+            Boxes(dc, 'g', x + 1, -13, 5, 10); Boxes(dc, 'l', x + 1, -13, 5, 1); Boxes(dc, 's', x + 1, -9, 5, 1, d < 0 ? x + 5 : x + 1, -8, 1, 5);
+            Boxes(dc, 'n', x + 3, -11, 1, 1, x + 3, -5, 1, 1);
+        }
+    }
+
+    static void DrawChairPuff(DrawingContext dc, Pet p)
+    {
+        int n = (int)(p.Poof / .07);
+        if (n >= PuffSize.Length) return;
+        foreach (int x in new[] { -9, 9, 0 }) { dc.PushTransform(new TranslateTransform(x * Cell, 0)); DrawPuff(dc, n, x == 0 ? -10 : 0); dc.Pop(); }
+    }
+
+    // 单片眼镜：右眼外面一圈金边，链子拴在身子侧面。戴好以后镜片里的眼睛大一圈
+    static void DrawLens(DrawingContext dc, Sprite s, Pet p)
+    {
+        double sink = Math.Round((p.Nod + Math.Max(0, p.Sink * .9)) / Cell), x = 2 + Math.Round(p.LensX), y = -16 + Math.Round(p.LensY) + sink;
+        if (p.Lens > 0)
+        {
+            if (p.Pocket) dc.PushClip(new RectangleGeometry(new Rect(-80, -200, 160, 200 + (-8 + sink) * Cell)));
+            double ax = 8, ay = -12 + sink, bx = x + 5, by = y + (p.LensY > 6 ? 0 : 5), sag = Math.Max(0, 6 - Math.Abs(by - ay));
+            for (int i = 0; i <= 6; i++) { double k = i / 6.0; if (i % 2 == 0 || p.LensY > 6) Boxes(dc, 'n', Math.Round(ax + (bx - ax) * k), Math.Round(ay + (by - ay) * k + Math.Sin(Math.PI * k) * sag), 1, 1); }
+            if (p.LensOn)
+            {
+                Box(dc, s.Body.Fills[0], x + 1, y + 1, 4, 4);
+                double ex = x + 1 + (p.Turn * 2 + p.LookX * 1.4 > .9 ? 1 : 0), ey = y + 1 + (p.LookY * 1.4 > .9 ? 1 : 0);
+                var ink = s.Eyes.Fills[0];
+                if (p.Happy) { Box(dc, ink, x + 2, y + 2, 2, 1); Box(dc, ink, x + 1, y + 3, 1, 1); Box(dc, ink, x + 4, y + 3, 1, 1); }
+                else if (p.Eye > .6) Box(dc, ink, ex, ey, 3, p.Eye > 1.27 ? 4 - (ey - y - 1) : 3);
+                else Box(dc, ink, x + 1, y + 3, 4, 1);
+            }
+            Boxes(dc, 'y', x + 1, y, 4, 1, x + 1, y + 5, 4, 1, x, y + 1, 1, 4, x + 5, y + 1, 1, 4);
+            if (p.Glint >= 0)                                 // 一道亮光斜着扫过去
+            {
+                int at = (int)(p.Glint / .06);
+                for (int r = 0; r < 4; r++) for (int i = 0; i < 2; i++) { int c = at - r + i - 1; if (c >= 0 && c < 4) Box(dc, White, x + 1 + c, y + 1 + r, 1, 1); }
+                if (at > 3 && at < 8) { Box(dc, White, x + 5, y - 2, 1, 3); Box(dc, White, x + 4, y - 1, 3, 1); }
+            }
+            if (p.Pocket) dc.Pop();
+        }
+        if (p.Paw) Hand(dc, s, p.PawX, Q(p.PawY) + sink * Cell);
+    }
+
+    // 摊开的书，封面朝外，两只手托着两边。翻页时一张纸从右边翻到左边
+    static readonly string[] CodeCover = { "........y.....", ".yyyy....y....", "..........y...", ".yyyy....y....", "........y.yyy." };
+    static readonly string[] Cover = { ".........yy...", ".yyyy...y..y..", "........yyyy..", ".yyyy...y..y..", "........y..y.." };
+
+    static void DrawBook(DrawingContext dc, Sprite s, Pet p)
+    {
+        double w = Math.Round(8 * Math.Min(1, .3 + .7 * p.Book)), y = Math.Round(-9 + (1 - p.Book) * 4 + (p.Sink * .9 + p.Nod) / Cell), high = 8;
+        if (p.Turning <= 0)
+        {
+        Boxes(dc, 'p', 1 - w, y - 1, w * 2 - 2, 1);
+        Boxes(dc, 'P', -1, y - 1, 2, 1);
+        if (p.PageT >= 0)
+        {
+            int n = Math.Min(4, (int)(p.PageT * 5));
+            if (n == 0) Boxes(dc, 'p', 2, y - 2, 5, 1);
+            else if (n == 1) { Boxes(dc, 'p', 1, y - 4, 3, 3); Boxes(dc, 'P', 4, y - 4, 1, 3); }
+            else if (n == 2) { Boxes(dc, 'p', -1, y - 5, 2, 4); Boxes(dc, 'P', 1, y - 5, 1, 4); }
+            else if (n == 3) { Boxes(dc, 'p', -4, y - 4, 3, 3); Boxes(dc, 'P', -5, y - 4, 1, 3); }
+            else Boxes(dc, 'p', -7, y - 2, 5, 1);
+        }
+        }
+        if (p.Turning > 0) { double k = Math.Abs(Math.Cos(Math.PI * p.Turning)); high = Math.Max(1, Math.Round(8 * k)); y += Math.Round((8 - high) / 2); }
+        Boxes(dc, p.Coding ? 'z' : 'q', -w, y, w * 2, high);
+        if (high > 1) Boxes(dc, p.Coding ? 'a' : 'c', 1 - w, y, w * 2 - 2, high - 1);
+        Boxes(dc, p.Coding ? 'A' : 'C', 1 - w, y, w * 2 - 2, 1);
+        Boxes(dc, p.Coding ? 'z' : 'q', -1, y, 2, high);
+        if (w > 6 && high > 6)                                // 封面：右边一个字母 A，左边两行字。拿反了就全倒过来
+            for (int r = 0; r < 5; r++)
+                for (int i = 0; i < 14; i++)
+                    if ((p.Coding ? CodeCover : Cover)[r][i] == 'y') Boxes(dc, 'y', p.BookBack ? 6 - i : i - 7, p.BookBack ? y + 5 - r : y + 1 + r, 1, 1);
+        Hand(dc, s, -w * Cell - 4, y * Cell + 6); Hand(dc, s, w * Cell - 4, y * Cell + 6);
+    }
+
+    // 气泡里的东西，每种宽 11 格
+    static readonly Dictionary<char, Brush> Ideas = new Dictionary<char, Brush> {
+        { 'k', B("#2A2F3D") }, { 'b', B("#3F86C2") }, { 'B', B("#8CC4EC") }, { 'r', B("#E0523F") }, { 'g', B("#3F9A62") }, { 'G', B("#8FD694") }, { 'y', B("#F2B632") }, { 'Y', B("#FFE08A") }, { 'p', B("#8E6BD1") }, { 'o', B("#F08A3C") }, { 'e', B("#8A93A3") } };
+    static readonly string[][] IdeaMaps = {
+        new[] { ".kk.....kk.", "kkk....kkk.", ".kk..r..kk.", ".kk.rrr.kk.", ".kk..r..kk.", ".kk.....kk.", "kkkk...kkkk" }, // 1+1
+        new[] { ".......ggg.", "......ggggg", "gggg..gg.gg", "gggg.....gg", "........gg.", "gggg...gg..", "gggg..gg...", "......ggggg", "......ggggg" }, // =2
+        new[] { "....ooo....", "....ooo....", "...........", "ooooooooooo", "ooooooooooo", "...........", "....ooo....", "....ooo...." }, // ÷
+        new[] { "bb.........", "bbb........", "bbbb.......", "bb.bb......", "bb..bb.....", "bb...bb....", "bb....bb...", "bbbbbbbbbb.", "bbbbbbbbbbb" }, // 三角板
+        new[] { ".....bbbbbb", ".....bbbbbb", ".....bb....", "....bb.....", "....bb.r..r", "bb..bb..rr.", ".bbbb...rr.", "..bbb..r..r", "...b......." }, // √x
+        new[] { "..kkkkkkkkk", ".kkkkkkkkkk", "kk.kk..kk..", "...kk..kk..", "...kk..kk..", "...kk..kk..", "..kkk..kk.k", "..kk...kkkk", "..kk....kk." }, // π
+        new[] { "pppppppppp.", "pppppppppp.", ".ppp....pp.", "...ppp.....", "....ppp....", "...ppp.....", ".ppp....pp.", "pppppppppp.", "pppppppppp." }, // Σ
+        new[] { ".rr.....rr.", ".rrr...rrr.", "..rrr.rrr..", "...rrrrr...", "....rrr....", "...rrrrr...", "..rrr.rrr..", ".rrr...rrr.", ".rr.....rr." }, // ×
+        new[] { ".bb.....bb.", "bbbb...bb..", "bbbb..bb...", ".bb..bb....", "....bb.....", "...bb..bb..", "..bb..bbbb.", ".bb...bbbb.", "bb.....bb.." }, // %
+        new[] { "..ppp.ppp..", ".pp.ppp.pp.", "pp...p...pp", "pp...p...pp", ".pp.ppp.pp.", "..ppp.ppp.." }, // ∞
+        new[] { "......kkk..", ".....kk.kk.", ".....kk....", ".....kk....", "....kkk....", "....kk.....", "....kk.....", ".kk.kk.....", "..kkk......" }, // ∫
+        new[] { "........rrr", "..........r", "bb...bb.rrr", ".bb.bb..r..", "..bbb...rrr", "..bbb......", ".bb.bb.....", "bb...bb...." }, // x²
+        new[] { "........oo.", ".......oo..", "ooooooooooo", "ooooooooooo", ".....oo....", "ooooooooooo", "ooooooooooo", "..oo.......", ".oo........" }, // ≠
+        new[] { "...ppppp...", "..ppppppp..", ".ppp...ppp.", ".pp.....pp.", ".pp.....pp.", ".pp.....pp.", "..pp...pp..", "pppp...pppp", "pppp...pppp" }, // Ω
+        new[] { ".gg........", ".ggg.......", "...gg......", "...gg......", "....gg.....", "...gggg....", "..gg..gg...", ".gg...gg...", "gg.....ggg." }, // λ
+        new[] { "...bbbbb...", "..bb...bb..", ".bb.....bb.", ".bb.....bb.", ".bbbbbbbbb.", ".bb.....bb.", ".bb.....bb.", "..bb...bb..", "...bbbbb..." }, // θ
+        new[] { "...YYYYYYYY", "..YYYYYYYYo", ".YYYYYYYYoo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyoo.", "yyyyyyyyo.." }, // 正方体
+        new[] { "...rrr.yy..", ".rrrrr.yyy.", ".rrrrr.yyyy", "rrrrrr.....", "rrrrrrrrrr.", "rrrrrrrrrr.", ".rrrrrrrr..", ".rrrrrrrr..", "...rrrr...." }, // 饼图
+        new[] { "........ggg", "........ggg", "....yyy.ggg", "....yyy.ggg", "rrr.yyy.ggg", "rrr.yyy.ggg", "rrr.yyy.ggg", "...........", "kkkkkkkkkkk" }, // 柱状图
+        new[] { "....ggg....", "....ggg....", ".ggggggggg.", ".ggggggggg.", "....ggg....", "....ggg....", "...........", ".ggggggggg.", ".ggggggggg." }, // ±
+        new[] { "kk.......rr", "kk.......rr", "kk......rr.", "kk.....rrr.", "kk....rrr..", "kkrrrrrr...", "kk.rrrr....", "kkkkkkkkkkk", "kkkkkkkkkkk" }, // 曲线
+        new[] { "..k.....k..", "...k...k...", "...rrrrr...", "kk.rrkrr.kk", "..rrrkrrr..", "kkrrrkrrrkk", "..rrrkrrr..", "kk.rrkrr.kk", "...rrrrr..." }, // 虫子
+        new[] { "....ggg....", ".gg.ggg.gg.", "ggg.ggg.ggg", "gg..ggg..gg", "gg..ggg..gg", "gg.......gg", "gg.......gg", "ggg.....ggg", ".ggggggggg.", "...ggggg..." }, // 电源键
+        new[] { "gggg...g...", "g..g..gg...", "g..g.ggggg.", "gggg..gg.gg", ".gg....g.gg", ".gg.....gg.", ".gg.....gg.", "gggg...gggg", "g..g...g..g", "g..g...g..g", "gggg...gggg" }, // Pull Request
+        new[] { "bbbb...oooo", "b..b...o..o", "b..b...o..o", "bbbb...oooo", ".bb.....oo.", ".bb....ooo.", ".bboooooo..", "bbbbooo....", "b..b.......", "b..b.......", "bbbb......." }, // 分支
+        new[] { "pppp.......", "p..p.......", "p..p.......", "pppp.......", ".ppp...pppp", ".pppp..p..p", ".pp.pppp..p", "pppp...pppp", "p..p.......", "p..p.......", "pppp......." }, // 合并
+        new[] { "...ooooo...", "..ooooooo..", "..oo...oo..", "oooo...oooo", "oooo...oooo", "..oo...oo..", "..ooooooo..", "...ooooo..." }, // 提交
+        new[] { "..bb...bb..", ".bb.....bb.", ".bb.....bb.", ".bb.....bb.", "bb.......bb", ".bb.....bb.", ".bb.....bb.", ".bb.....bb.", "..bb...bb.." }, // { }
+        new[] { "......oo...", "..k...oo.k.", ".kk..oo..kk", "kk...oo...k", "kk...oo...k", ".kk..oo..kk", "..k.oo...k.", "....oo....." }, // </>
+        new[] { "kkkkkkkkkkk", "kGkkkkkkkkk", "kGGkkkkkkkk", "kkGGkkkkkkk", "kGGkkkkkkkk", "kGkkkGGGGkk", "kkkkkkkkkkk", "kkkkkkkkkkk" }, // 终端
+        new[] { "....bbbb...", "..bbbbbbb..", ".bbbbbbbbb.", "bbbbbbbbbbb", "bbbbbbbbbbb", "BBBBBBBBBBB", ".BBBBBBBBB." }, // 云
+        new[] { ".bbbbbbbbb.", "bbbbbbbbbbb", ".BBBBBBBBB.", "bbbbbbbbbbb", "bbbbbbbbbbb", ".BBBBBBBBB.", "bbbbbbbbbbb", "bbbbbbbbbbb", ".bbbbbbbbb." }, // 数据库
+        new[] { "...eeeee...", "..ee...ee..", "..ee...ee..", ".yyyyyyyyy.", ".yyyykyyyy.", ".yyyykyyyy.", ".yyyyyyyyy.", ".yyyyyyyyy." }, // 锁
+        new[] { "yyyyy......", "yyyyyyyyyyy", "yyyyyyyyyyy", "YYYYYYYYYYY", "yyyyyyyyyyy", "yyyyyyyyyyy", "yyyyyyyyyyy", "yyyyyyyyyyy" }, // 文件夹
+        new[] { ".kkk....kk.", "kk.kk..kkk.", "kk.kk...kk.", "kk.kk...kk.", "kk.kk...kk.", "kk.kk...kk.", ".kkk...kkkk" }, // 01
+        new[] { "...e..e....", "....e..e...", "...........", "rrrrrrrr...", "rrrrrrrrrr.", "rrrrrrrr.rr", "rrrrrrrr.rr", "rrrrrrrrrr.", ".rrrrrr...." }  // 咖啡
+    };
+    static readonly string[] Swirl = {                        // 混乱：一个转着的漩涡，一次转四分之一圈
+        "...ppppp...", ".ppppppppp.", ".pp.....ppp", "pp.......pp", "pp..ppp..pp", "pp..pppp.pp", "pp..pp..ppp", "pp..ppppppp", ".pp..pppp..", ".ppp.......", "..ppp......" };
+    static readonly string[] WhyMap = { "..bbbbbbb..", ".bbbbbbbbb.", ".bbb...bbb.", ".......bbb.", ".....bbbb..", "....bbb....", "....bbb....", "...........", "....bbb....", "....bbb...." };
+    static readonly string[] AhaMap = { "...rrrrr...", "...rrrrr...", "...rrrrr...", "....rrr....", "....rrr....", "....rrr....", "...........", "....rrr....", "....rrr...." };
+    static readonly string[] LampMap = { "..eeeee..", ".eyyyyye.", "eywwyyyye", "eywyyyyye", "eyyyyyyye", ".eyyyyye.", "..eyyye..", "..ggggg..", "..ggggg..", "...ggg..." };
+
+    static void DrawBubble(DrawingContext dc, Bit b)
+    {
+        double left = b.Life - b.Age, x = Math.Round((b.X + Math.Sin(b.Age * 2.2) * 2) / Cell), y = Math.Round(b.Y / Cell);
+        if (left < .14)                                       // 破了
+        {
+            double f = left < .07 ? 10 : 9;
+            foreach (int dx in new[] { -1, 1 }) foreach (int dy in new[] { -1, 1 }) Box(dc, FishEdge, x + dx * Math.Round(f * .8), y + dy * Math.Round(f * .7), 1, 1);
+            Box(dc, FishEdge, x, y - f, 1, 1); Box(dc, FishEdge, x, y + f, 1, 1); Box(dc, FishEdge, x - f - 1, y, 1, 1); Box(dc, FishEdge, x + f + 1, y, 1, 1);
+            return;
+        }
+        double rad = b.Age < .05 ? 2 : b.Age < .1 ? 4.4 : b.Age < .15 ? 7 : b.Age < .22 ? 9.3 : 8.5;
+        int R = 10;
+        for (int j = -R; j <= R; j++)
+            for (int i = -R; i <= R; i++)
+            {
+                double q = Math.Sqrt(i * i * .82 + j * j);
+                if (q > rad) continue;
+                bool edge = Math.Sqrt((Math.Abs(i) + 1) * (Math.Abs(i) + 1) * .82 + j * j) > rad || Math.Sqrt(i * i * .82 + (Math.Abs(j) + 1) * (Math.Abs(j) + 1)) > rad;
+                Box(dc, edge ? FishEdge : White, x + i, y + j, 1, 1);
+            }
+        if (b.Age < .15) return;
+        if (b.Kind == Pet.Bulb)                               // 先是灭的，闪一下亮起来，外面一圈小短线
+        {
+            bool lit = b.Age > .55 || b.Age > .4 && b.Age < .47;
+            for (int r = 0; r < LampMap.Length; r++)
+                for (int c = 0; c < 9; c++)
+                {
+                    char ch = LampMap[r][c];
+                    if (ch != '.') Box(dc, ch == 'g' ? BulbCap : ch == 'e' ? lit ? BulbEdge : BulbOffEdge : ch == 'w' ? White : lit ? BulbInk : BulbOff, x - 4 + c, y - 5 + r, 1, 1);
+                }
+            if (!lit) return;
+            double far = 11 + (int)(b.Age / .16) % 2;
+            Box(dc, RayInk, x, y - far - 1, 1, 2);
+            foreach (int d in new[] { -1, 1 })
+            {
+                Box(dc, RayInk, d < 0 ? x - far - 2 : x + far + 1, y, 2, 1);
+                foreach (int e in new[] { -1, 1 }) { Box(dc, RayInk, x + d * (far - 2), y + e * (far - 3), 1, 1); Box(dc, RayInk, x + d * (far - 1), y + e * (far - 2), 1, 1); }
+            }
+            return;
+        }
+        var m = b.Kind == Pet.Muddle ? Swirl : b.Kind == Pet.Ask ? WhyMap : b.Kind == Pet.Aha ? AhaMap : IdeaMaps[b.Kind];
+        int turn = b.Kind == Pet.Muddle ? (int)(b.Age / .13) % 4 : 0, h = m.Length;
+        for (int r = 0; r < h; r++)
+            for (int c = 0; c < 11; c++)
+            {
+                if (m[r][c] == '.') continue;
+                int i = c - 5, j = r - h / 2, q;
+                for (int k = 0; k < turn; k++) { q = i; i = -j; j = q; }
+                Box(dc, Ideas[m[r][c]], x + i, y + j, 1, 1);
+            }
+    }
+
+    // ---------- 烤棉花糖 ----------
+    static readonly Dictionary<char, Brush> Flame = new Dictionary<char, Brush> {
+        { 'r', B("#E2482D") }, { 'o', B("#F8982A") }, { 'y', B("#FFD84F") }, { 'w', B("#FFF6CF") },
+        { 'd', B("#4A2F20") }, { 'b', B("#6E4527") }, { 'B', B("#94623A") }, { 'e', B("#D9A86C") }, { 'E', B("#F0CB94") }, { 'h', B("#F8982A") } };
+    static readonly string[][] Fires = {
+        new[] { "....r....", "....rr...", "..r.orr..", "..rrooor.", ".rrooyor.", ".royyyorr", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo." },
+        new[] { "...r.....", "...rr..r.", "..rror.r.", "..roorrr.", ".rrooyor.", "rroyyyor.", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo." },
+        new[] { ".....r...", "..r.rr...", "..r.rorr.", ".rrroor..", ".rooyorr.", ".royyyorr", "rooyyyoor", "royywyyor", "rowwyyyor", ".oywwyyo." },
+        new[] { "...r.....", "...rr....", ".r.roor..", ".rrooor..", ".rroyoorr", "rroyyyor.", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo." } };
+    static readonly string[][] MidFires = { new[] { "...r.", "..rr.", ".roor", "royor", "oywyo" }, new[] { ".r...", ".rr..", "roor.", "royor", "oywyo" } };
+    static readonly string[][] LowFires = { new[] { ".r.", "roo", "oyo" }, new[] { "..r", "oor", "oyo" } };
+    static readonly string[] LogsMap = { "...db.....bd...", "..dbBb...bBbd..", ".dEebBbbbBbeEd.", ".deEbBBBBBbEed.", "..ddbbbbbbbdd.." };
+    static readonly Brush[] Toast = { B("#FFFAF0"), B("#FBE6BC"), B("#F0BC68"), B("#D08A3C"), B("#4B3A36"), B("#33282A") };
+    static readonly Brush ToastEdge = B("#6B4A36"), CharEdge = B("#1E1819"), Twig = B("#7A5232");
+    static readonly Brush[] SmokeInk = { B("#3C3A42"), B("#6A6873"), B("#33282A") };
+
+    static void Sprite1(DrawingContext dc, string[] m, double x, double y)
+    {
+        for (int r = 0; r < m.Length; r++)
+            for (int c = 0; c < m[r].Length; c++) if (m[r][c] != '.') Box(dc, Flame[m[r][c]], x + c, y + r, 1, 1);
+    }
+
+    static void DrawFire(DrawingContext dc, Pet p)
+    {
+        double cx = Math.Round(p.BedSide * Pet.FireX / Cell);
+        if (p.Logs > 0)
+        {
+            double k = p.Logs, x = Math.Round(p.BedSide * 12 + (cx - p.BedSide * 12) * k), y = Math.Round(-5 - Math.Sin(Math.PI * k) * 9 - 5 * (1 - k));
+            Sprite1(dc, LogsMap, x - 7, y);
+            if (p.Fire > 0)
+            {
+                var set = p.Fire < .35 ? LowFires : p.Fire < .75 ? MidFires : Fires;
+                var m = set[(int)(p.FireT * 8) % set.Length];
+                Sprite1(dc, m, cx - m[0].Length / 2, -3 - m.Length);
+                if (p.Fire > .35) for (int i = 0; i < 3; i++) Box(dc, Flame[((int)(p.FireT * 5) + i) % 3 == 0 ? 'y' : 'h'], cx - 3 + i * 3, -3, 1, 1);     // 木头上烧红的地方
+            }
+        }
+        if (p.Out >= 0) { int n = (int)(p.Out / .07); if (n < PuffSize.Length) { dc.PushTransform(new TranslateTransform(cx * Cell, 0)); DrawPuff(dc, n, 0); dc.Pop(); } }
+    }
+
+    static void DrawSmoke(DrawingContext dc, Bit b)
+    {
+        double k = b.Age / b.Life, x = Math.Round((b.X + Math.Sin(b.Age * 5 + b.Kind) * 2) / Cell), y = Math.Round(b.Y / Cell);
+        int n = b.Kind == 2 ? 1 : k < .2 ? 1 : k < .55 ? 3 : k < .8 ? 2 : 1;
+        if (n == 3) { Box(dc, SmokeInk[b.Kind], x - 1, y, 3, 1); Box(dc, SmokeInk[b.Kind], x, y - 1, 1, 3); Box(dc, SmokeInk[b.Kind], x - 1, y - 1, 2, 2); }
+        else Box(dc, SmokeInk[b.Kind], x, y, n, n);
+    }
+
+    static void Line(DrawingContext dc, Brush b, double x0, double y0, double x1, double y1)
+    {
+        int n = (int)(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)) / Cell) + 1;
+        for (int i = 0; i <= n; i++) Dot(dc, b, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
+    }
+
+    // 头顶冒出一颗心，裂开，两半往两边掉
+    static readonly string[] BigHeart = { ".hh...hh.", "hwhh.hhhd", "hwhhhhhhd", "hhhhhhhhd", ".hhhhhhd.", "..hhhhd..", "...hhd...", "....d...." };
+    static readonly int[] Crack = { 4, 5, 4, 5, 4, 3, 4, 5 };
+    static readonly Brush HeartDark = B("#B8385A"), HeartLight = B("#FFC2CF");
+
+    static void DrawBroken(DrawingContext dc, Pet p)
+    {
+        double t = p.Broke, low = p.Hat >= 0 ? -31 : p.Phones > 0 ? -24 : -20;
+        if (t < .08) { Map(dc, HeartMap, 0, (low - 4) * Cell, 0, false); return; }
+        double apart = t < .5 ? 0 : t < .8 ? 1 : 1 + (t - .8) * 9, fall = t < .8 ? 0 : (t - .8) * (t - .8) * 60, y0 = low - 8 - (t < .16 ? 1 : 0);
+        double shake = t > .4 && t < .8 ? (int)(t * 20) % 2 : 0;
+        if (y0 + fall > -7) return;
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 9; c++)
+            {
+                char ch = BigHeart[r][c];
+                if (ch == '.') continue;
+                int side = c < Crack[r] ? -1 : 1;
+                Box(dc, ch == 'h' ? Pal['h'] : ch == 'w' ? HeartLight : HeartDark, Math.Round(c - 4 + (side < 0 ? -apart : apart - (t < .8 ? 1 : 0)) + shake), Math.Round(y0 + r + fall), 1, 1);
+            }
+    }
+
+    static void DrawTwig(DrawingContext dc, Pet p)
+    {
+        double a = p.TwigTurn * Math.PI / 180;
+        Line(dc, Twig, p.BedSide * p.TwigX, p.TwigY, p.BedSide * (p.TwigX + Math.Cos(a) * p.Twig), p.TwigY - Math.Sin(a) * p.Twig);
+        if (!p.AtMouth) DrawMallow(dc, p, Math.Round(p.BedSide * (p.TwigX + Math.Cos(a) * p.Twig) / Cell), Math.Round((p.TwigY - Math.Sin(a) * p.Twig) / Cell));      // 连棉花糖一起丢
+    }
+
+    static readonly string[][] Mallows = {                    // 剩一口、剩两口、完整的。w 是咬开的地方
+        new[] { "#w...", "#....", "#....", "#w..." }, new[] { "###w.", "##w..", "##w..", "###w." }, new[] { "#####", "#####", "#####", "#####" } };
+
+    static void DrawMallow(DrawingContext dc, Pet p, double cx, double cy)
+    {
+        if (p.Bites == 0) return;
+        var m = Mallows[p.Bites - 1];
+        double left = cx - 2;
+        var edge = p.Roast > 3.4 ? CharEdge : ToastEdge;
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 5; c++)
+                {
+                    char ch = m[r][p.BedSide > 0 ? 4 - c : c];       // 从靠身子那边咬掉
+                    if (ch == '.') continue;
+                    if (pass == 0) { Box(dc, edge, left + c - 1, cy - 2 + r, 3, 1); Box(dc, edge, left + c, cy - 3 + r, 1, 3); continue; }
+                    double heat = p.Roast + (p.Flip ? 1.5 - r : r - 1.5) * (p.Roast < .3 ? 0 : p.Flip ? .15 : .35);
+                    int t = Math.Max(0, Math.Min(4, (int)Math.Floor(heat)));
+                    Box(dc, Toast[ch == 'w' ? 0 : c == (p.BedSide > 0 ? 4 : 0) ? t + 1 : t], left + c, cy - 2 + r, 1, 1);
+                }
+    }
+
+    // 树枝和上面的棉花糖。朝火那面先变色，翻过来再烤另一面
+    static void DrawStick(DrawingContext dc, Pet p)
+    {
+        int s = p.BedSide;
+        double cx = Math.Round(s * p.TipX / Cell), cy = Math.Round(p.TipY / Cell);
+        Line(dc, Twig, s * 20, Hold(p), s * (p.TipX + 8), p.TipY - 2);
+        DrawMallow(dc, p, cx, cy);
+        if (p.Ablaze)
+        {
+            var m = MidFires[(int)(p.FireT * 9) % 2];
+            Sprite1(dc, m, cx - 2, cy - 2 - m.Length);
+            Box(dc, Flame['o'], cx - 3, cy - 3, 1, 2); Box(dc, Flame['o'], cx + 3, cy - 2, 1, 2);
+        }
     }
 
     // ---------- 钓鱼 ----------
@@ -1135,7 +1465,7 @@ static class Art
     {
         double tuck = Q(8 * Math.Min(1, p.Lie * 3));          // 躺下时手收到身子后面
         if (s.ArmL != null && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0 && p.BedSide > 0)) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
-        if (s.ArmR != null && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0 && p.BedSide < 0)) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
+        if (s.ArmR != null && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0 && p.BedSide < 0)) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
         Rect t = s.Body.Box;
         double down = p.Hat >= 0 ? Q(p.HatDown) : 0;
         double brim = t.Y + Cell * 2 - Q(p.HatLift) + down;

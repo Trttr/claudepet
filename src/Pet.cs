@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-class Bit { public bool Ribbon, Sled, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
+class Bit { public bool Bubble, Ember, Smoke, Ribbon, Sled, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
 
 // 果冻：被压一下就扁，弹回来会过头，抖几下才停。S > 0 是压扁，< 0 是拉长
 class Jelly
@@ -173,8 +173,28 @@ class Pet
     public const double PoolX = 80;                 // 水面中心离它多远
     bool reeling;
     double tBoth;
-    double fishIn = 240;
+    double fishIn = 240, roastIn = 420;
     readonly List<Fish> lately = new List<Fish>();  // 最近钓过的，先不重复
+
+    // 烤棉花糖：火堆在 BedSide 那边。Logs 木头摆好的进度，Fire 火有多旺，Stick 树枝拿出来没有，Tip 是棉花糖的中心（X 朝火那边为正）
+    public double Logs, Fire, FireT, Stick, TipX, TipY, Roast, Out = -1;      // Roast 0 生的 ~ 4 焦的，Out 收走时那团烟过了多久
+    public double Twig, TwigX, TwigY, TwigTurn;            // 抽出来的树枝：Twig 有多长，朝里那头在哪，往上翘多少度
+    public double Broke = -1;                       // 心碎了多久，-1 没有
+    public int Bites;                               // 棉花糖还剩几口
+    public bool Ablaze, Flip, AtMouth;              // 着火了，翻过面了，拿在手里了
+    public const double FireX = 54;
+    double emberIn;
+
+    // 看书：Chair 椅子在不在，Poof 椅子出现或收走时那团烟过了多久，Book 书拿出来多少，PageT 翻页翻到哪了（-1 没在翻），Lens 单片眼镜戴上多少，Glint 镜片反光多久了
+    public bool Chair;
+    public double Poof = -1, Book, PageT = -1, Lens, Glint = -1;
+    public double LensX, LensY, PawX, PawY;         // 眼镜离眼睛多远（格），右手在哪
+    public bool Paw, Pocket, LensOn;                // 右手单独画；正在口袋里掏；戴好了（那只眼睛看起来大一圈）
+    public bool BookBack; public double Turning;    // 书拿反了；转书转到哪了，0~1
+    public double Dent;                             // 坐垫被压下去多少
+    public int Subject = -1;                        // 0 一定拿数学书，1 一定拿编程书，-1 随便拿
+    public double Study = 0;                            // 隔几秒冒一个气泡，0 就是平常的速度（一共看一分钟左右）
+    double readIn = 600;
 
     // 滑雪橇：Skates 踩着雪橇，Push 发力的幅度，bonk 撞上了哪边的墙
     public bool Skates;
@@ -225,6 +245,8 @@ class Pet
             case "listen": a = Listen(14, true); break;
             case "code": a = Code(); break;
             case "fish": a = GoFishing(); break;
+            case "roast": a = Roasting(); break;
+            case "read": a = Reading(); break;
             case "news": a = Tell(); break;
         }
         act = AfterLanding(a).GetEnumerator();
@@ -245,7 +267,7 @@ class Pet
         if (!air) VX = 0;
         if (On != null && On.Id < 0) On = null;
         tHatDown = 0;
-        Bits.RemoveAll(b => b.Z || b.Ribbon);       // 被叫醒，zzz 立刻消失
+        Bits.RemoveAll(b => b.Z || b.Ribbon || b.Ember || b.Smoke || b.Bubble);       // 被叫醒，zzz 立刻消失
         lieRate = 10; Cover = Bed = Lamp = 0; LampOn = false; Soft.Stop(); BedSoft.Stop(); LampSoft.Stop(); // 床和灯也立刻收走，人很快翻身起来
         Rest();
     }
@@ -283,6 +305,8 @@ class Pet
         HasCard = CardSunk = Knocking = sliding = Strain = false; Tap = tTap = 0;
         WipeSide = 0; Drops = 0;
         Fond = Happy = false; hatTip = 0;
+        Chair = Paw = Pocket = LensOn = BookBack = false; Book = Lens = Dent = Turning = 0; Poof = PageT = Glint = -1;
+        Logs = Fire = Stick = Twig = Roast = 0; Broke = -1; Out = -1; Bites = 0; Ablaze = Flip = AtMouth = false;
         Lap = tLap = LapOpen = LapText = LapBar = Stow = 0; Thought = Idea = -1; Toe = ToeUp = 0; LapShow = 0;
         Both = tBoth = Rod = Pool = 0; Line = 0; Catch = null; RodRest = Sunk = Holding = reeling = false; CatchTurn = Flop = 0; CatchSize = 1; Shine = Speechless = -1; Hop = 0; Telling = Wind = Smack = Baffled = -1; CatchFlat = 0; Rays = false; Tuck = 0; CatchBack = false;
     }
@@ -318,7 +342,7 @@ class Pet
         Cover = Toward(Cover, tCover, 3);
         Bed = Toward(Bed, tBed, 2.8); Lamp = Toward(Lamp, tLamp, 3.2);
         Rise = Toward(Rise, tRise, Bed > 0 ? 45 : 160);
-        Lap = Toward(Lap, tLap, 3.6); LapTime += dt; if (Thought >= 0) Thought += dt; if (Idea >= 0) Idea += dt; codeIn -= dt; snowIn -= dt; fishIn -= dt; Ring += dt; Both = Toward(Both, tBoth, 9);
+        Lap = Toward(Lap, tLap, 3.6); LapTime += dt; if (Thought >= 0) Thought += dt; if (Idea >= 0) Idea += dt; codeIn -= dt; snowIn -= dt; fishIn -= dt; roastIn -= dt; Ring += dt; Both = Toward(Both, tBoth, 9);
         Soft.Step(dt); BedSoft.Step(dt); LampSoft.Step(dt);
         Breath += dt; Tap = Toward(Tap, tTap, 16);
         Push = Ease(Push, tPush, 16);
@@ -356,6 +380,7 @@ class Pet
                 Bits.Add(new Bit { Note = true, Kind = rnd.Next(2), X = s * (20 + rnd.Next(4)), Y = -46, VX = s * 4, VY = -13, Life = 1.7 });
             }
         }
+        Embers();
         foreach (var b in Bits) { b.Age += dt; b.VY += b.G * dt; if (b.Ribbon) { b.VY = Math.Min(b.VY, 26 + b.Kind * 3); b.VX *= 1 - Math.Min(1, 2.2 * dt); } b.X += b.VX * dt; b.Y += b.VY * dt; }
         Bits.RemoveAll(b => b.Age > b.Life || (b.Dust || b.Ribbon) && b.G > 0 && b.VY > 0 && b.Y > -1);      // 雪粒落地就没了
 
@@ -833,7 +858,7 @@ class Pet
         if (News && newsIn <= 0) return Tell();
         if (wearing && !Music) return TakeOff();
         if (Music && (!wearing || rnd.Next(100) < (Calm ? 85 : 28))) return Listen(12 + rnd.NextDouble() * 14, false);
-        if (Calm) { if (codeIn < 0 && rnd.Next(6) == 0) return Code(); if (fishIn < 0 && rnd.Next(6) == 0) return GoFishing(); if (rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
+        if (Calm) { if (codeIn < 0 && rnd.Next(6) == 0) return Code(); if (readIn < 0 && rnd.Next(6) == 0) return Reading(); if (fishIn < 0 && rnd.Next(6) == 0) return GoFishing(); if (rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
         if (Late && nudgeIn <= 0 && Clocks.Count > 0) return Nudge();
         int r = rnd.Next(100);
         if (done == 2 || done == 3 || r < (On != null ? 40 : 22)) return Explore();
@@ -848,6 +873,8 @@ class Pet
         if (r < 92) return Skate();
         if (codeIn < 0 && rnd.Next(100) < 45) return Code();
         if (fishIn < 0 && rnd.Next(100) < 60) return GoFishing();
+        if (roastIn < 0 && rnd.Next(100) < 60) return Roasting();
+        if (readIn < 0 && rnd.Next(100) < 60) return Reading();
         if (Scene != null || Globe != null || r < 95 && snowIn > 0) return Wave();
         return snowIn < 0 ? BuildSnowman() : Wave();
     }
@@ -1417,6 +1444,435 @@ class Pet
 
     void Hands(double arm) { tArmL = tArmR = arm; }
 
+    // ---------- 看书 ----------
+    const double Seat = 8;                          // 坐在椅子上抬高多少
+
+    // 冒出来的气泡。两本书随机拿一本：数学书从 1+1 学起，编程书从一只虫子学起，中间随便抽几样，
+    // 学晕了，又想通了，结果想通的是 1+1=2，或者重启一下就好
+    public const int OneOne = 0, Two = 1, Bug = 21, Restart = 22, Symbols = 36, Muddle = 100, Ask = 101, Aha = 102, Bulb = 103;
+    public bool Coding;                             // 拿的是编程书
+    readonly List<int>[] unread = { new List<int>(), new List<int>() };                   // 两本书各自还没抽到的，抽完再从头来
+    List<int> Lesson()
+    {
+        var all = new List<int> { Coding ? Bug : OneOne };
+        var bag = unread[Coding ? 1 : 0];
+        while (all.Count < 7)
+        {
+            if (bag.Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) bag.Insert(rnd.Next(bag.Count + 1), i);
+            all.Add(bag[0]); bag.RemoveAt(0);
+        }
+        all.AddRange(new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two });
+        return all;
+    }
+    void Learn(int side, int kind, double life) { Bits.Add(new Bit { Bubble = true, Kind = kind, X = side * 52, Y = -58, VX = side, VY = -4.5, Life = life }); }
+
+    IEnumerable<int> HopTo(double from, double to, double high, double secs, double mid)
+    {
+        bool done = false;
+        for (double t = 0; t < secs; t += dt)
+        {
+            double k = t / secs;
+            Hop = from + (to - from) * k + Math.Sin(Math.PI * k) * high;
+            if (!done && k > mid) { done = true; Chair = !Chair; Poof = 0; }          // 人在半空的时候椅子出现或者收走
+            yield return 0;
+        }
+        Hop = to;
+    }
+
+    IEnumerable<int> LensTo(double x, double y, double secs, bool hand)
+    {
+        double fx = LensX, fy = LensY;
+        for (double t = 0; ; t += dt)
+        {
+            double k = Smooth(Math.Min(1, t / secs));
+            LensX = fx + (x - fx) * k; LensY = fy + (y - fy) * k;
+            if (hand) { PawX = 14 + LensX * 2; PawY = Math.Min(-18, -24 + LensY * 2); }
+            if (k >= 1) break;
+            yield return 0;
+        }
+    }
+
+    // 在口袋里摸来摸去，掏出单片眼镜。第一次没夹住，滑下来挂在链子上晃，再戴一次
+    IEnumerable<int> LensUp()
+    {
+        Paw = Pocket = true; PawX = 16; PawY = -18; tEye = 1;
+        for (double t = 0; t < 1.5; t += dt)
+        {
+            double k = Math.Min(1, t / .15);
+            PawX = 16 - 7 * k + (t > .2 ? (int)(t / .13) % 2 * 2 : 0); PawY = -20 + 2 * k - (t > .2 ? (int)(t / .26) % 2 * 2 : 0);
+            gazeX = t < .55 ? 1 : t < 1.05 ? -1 : 1; gazeY = t < 1.05 ? -1 : 1;           // 咦，放哪儿了
+            yield return 0;
+        }
+        tEye = 1.2; hatTip = 4.4;                             // 找到了
+        Lens = 1; LensX = 1; LensY = 9;
+        foreach (var _ in LensTo(1, 3, .22, true)) yield return 0;
+        Pocket = false;
+        foreach (var _ in LensTo(9, 2, .2, true)) yield return 0;
+        Glint = 0; gazeX = 1; gazeY = 0;
+        foreach (var _ in Wait(.55)) yield return 0;
+        tEye = 1; gazeX = 0;
+        foreach (var _ in LensTo(0, 0, .28, true)) yield return 0;
+        LensOn = true; Nod = 2;
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 0; Paw = false;
+        foreach (var _ in Wait(.5)) yield return 0;
+
+        LensOn = false; tEye = 1.3;                           // 掉了
+        double y = 0;
+        for (double t = 0; y < 9; t += dt) { y = 160 * t * t; LensY = Math.Min(9, y); LensX = y / 9 * 4; yield return 0; }
+        for (double t = 0; t < 1.15; t += dt)
+        {
+            LensX = 4 + Math.Sin(t * 9) * 3 * (1 - t / 1.3); LensY = 9 - Math.Abs(Math.Sin(t * 9)) * (1 - t / 1.3);
+            if (t > .2) { tEye = 1; gazeX = .8; gazeY = 1; }
+            yield return 0;
+        }
+        Paw = true;
+        foreach (var _ in LensTo(0, 0, .3, true)) yield return 0;
+        LensOn = true; Nod = 2; gazeX = gazeY = 0;            // 使劲按一按
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 0;
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 2;
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 0; Paw = false; Glint = 0;
+        foreach (var _ in Wait(.55)) yield return 0;
+    }
+
+    // 坐进扶手椅，戴上单片眼镜，看一分钟左右的书，身边不断冒出学到的东西
+    IEnumerable<int> Reading()
+    {
+        readIn = 900 + rnd.NextDouble() * 900;
+        foreach (var _ in Room(36)) yield return 0;
+        tSink = 5;
+        foreach (var _ in Wait(.16)) yield return 0;
+        tSink = Sink = 0; Hands(.8); gazeY = 1;
+        foreach (var _ in HopTo(0, Seat, 26, .52, .3)) yield return 0;                    // 跳起来，落进椅子里
+        Happy = true; gazeY = 0;                              // 垫子很软：陷下去，再慢慢弹回来
+        double v = -118, off = 0;
+        for (double t = 0; t < 1.15; t += dt)
+        {
+            v += (-230 * off - 13 * v) * dt; off += v * dt;
+            Hop = Seat + off; Dent = Math.Max(0, -off);
+            if (t > .12) Hands(.35); if (t > .4) Hands(0);
+            yield return 0;
+        }
+        Hop = Seat; Dent = 0; Happy = false;
+        foreach (var _ in Wait(.2)) yield return 0;
+
+        foreach (var _ in LensUp()) yield return 0;
+        int side = rnd.Next(2) * 2 - 1;
+        Coding = Subject < 0 ? rnd.Next(2) == 0 : Subject == 1;
+        bool upside = Study > 0 || rnd.Next(2) == 0;
+        gazeY = 1; Holding = true; BookBack = upside;
+        for (double t = 0; t < .3; t += dt) { Book = Math.Max(.01, Smooth(t / .3)); yield return 0; }
+        Book = 1;
+        if (upside)                                           // 看了一会儿，越看越不对：拿反了
+        {
+            for (double t = 0; t < 1.7; t += dt) { gazeX = -1 + 2 * Math.Min(1, t % .8 / .7); yield return 0; }
+            Learn(side, Ask, 2); gazeX = side; gazeY = -1;
+            foreach (var _ in Wait(1)) yield return 0;
+            gazeX = 0; gazeY = 1; tEye = .28;
+            foreach (var _ in Wait(.45)) yield return 0;
+            tEye = 1.3; Drops = -side;
+            foreach (var _ in Wait(.4)) yield return 0;
+            for (double t = 0; t < .34; t += dt) { Turning = t / .34; BookBack = Turning < .5; yield return 0; }
+            Turning = 0; BookBack = false; tEye = 1;
+            gazeX = 1; gazeY = -1;                            // 没人看见吧
+            foreach (var _ in Wait(.45)) yield return 0;
+            gazeX = -1;
+            foreach (var _ in Wait(.45)) yield return 0;
+            Drops = 0;
+        }
+        foreach (var _ in Wait(.3)) yield return 0;
+
+        double gap = Study > 0 ? Study : 4.2 + rnd.NextDouble() * .7, page = 0, line = 0, all = 0;
+        var lesson = Lesson();
+        foreach (int kind in lesson)
+        {
+            Learn(side, kind, Math.Min(3.4, gap - .35));
+            if (kind == Muddle) { PageT = 0; page = 0; }
+            if (kind == Bulb) Glint = 0;
+            double react = kind == Muddle ? 1.9 : kind == Two || kind == Restart ? gap : kind >= Muddle ? 1.6 : 0;
+            for (double t = 0; t < gap; t += dt)
+            {
+                line += dt; page += dt; all += dt;
+                tEye = 1; Happy = false; Drops = 0; Toe = ToeUp = 0; Nod = 0;
+                if (t < react)
+                {
+                    line = 0;
+                    if (kind == Muddle) { tEye = .28; gazeX = (int)(t / .22) % 2 * 2 - 1; gazeY = 1; Drops = side; }
+                    else if (kind == Ask) { gazeX = side; gazeY = -1; }
+                    else if (kind == Aha) { tEye = 1.3; gazeX = 0; gazeY = t < .3 ? 0 : 1; Nod = t < .1 ? 2 : 0; }
+                    else if (kind == Bulb) { gazeX = gazeY = 0; Happy = t > .4; tEye = t > .4 ? 1 : 1.3; }
+                    else { gazeX = gazeY = 0; Happy = true; Nod = t > .5 && t < 1.4 && t % .3 < .15 ? 2 : 0; }          // 原来如此
+                }
+                else
+                {
+                    gazeX = -1 + 2 * Math.Min(1, line / 1.5); gazeY = 1;                  // 一行一行地看
+                    if (line > 1.62) line = 0;
+                    if ((kind == lesson[0] || kind == lesson[1]) && t > .5 && t < 1.1) Nod = t % .3 < .15 ? 2 : 0;             // 这个我会
+                    if (all % 9 > 7) { Toe = (int)(all / .5) % 2 * 2 - 1; ToeUp = 1; }    // 悬着的脚偶尔晃一晃
+                    if (PageT < 0 && page > 4) { page = -rnd.NextDouble() * 2; PageT = 0; line = 0; }
+                }
+                if (PageT >= 0 && (PageT += dt / .42) >= 1) PageT = -1;
+                yield return 0;
+            }
+        }
+        Nod = 0; PageT = -1; Toe = ToeUp = 0; Happy = false; tEye = 1; Drops = 0;
+
+        foreach (var _ in Wait(.2)) yield return 0;                                       // 合上书，抬起头，镜片一闪
+        for (double t = 0; t < .22; t += dt) { Book = 1 - Smooth(t / .22); yield return 0; }
+        Book = 0; Holding = false; gazeX = gazeY = 0; tEye = 1.1; Glint = 0;
+        foreach (var _ in Wait(.8)) yield return 0;
+        Happy = true;
+        for (int i = 0; i < 4; i++) { Nod = i % 2 == 0 ? 2 : 0; foreach (var _ in Wait(.16)) yield return 0; }
+        foreach (var _ in Wait(.5)) yield return 0;
+        Happy = false; tEye = 1; Paw = true; LensOn = false;  // 眼镜塞回口袋
+        foreach (var _ in LensTo(1, 3, .25, true)) yield return 0;
+        Pocket = true; gazeY = 1;
+        foreach (var _ in LensTo(1, 9, .18, true)) yield return 0;
+        Lens = 0;
+        foreach (var _ in Wait(.15)) yield return 0;
+        Paw = Pocket = false; hatTip = 0; gazeY = 0; Hands(0);
+        foreach (var _ in Wait(.25)) yield return 0;
+        for (double t = 0; t < .16; t += dt) { Dent = 4 * Math.Sin(Math.PI * t / .16); Hop = Seat - Dent; yield return 0; }      // 往下一压，借力蹦出来
+        Dent = 0; Hop = Seat; Hands(.8);
+        foreach (var _ in HopTo(Seat, 0, 22, .46, .4)) yield return 0;                    // 跳下来，椅子收走
+        Hands(0); Sink = 5; Puff();
+        foreach (var _ in Wait(.6)) yield return 0;
+    }
+
+    // ---------- 烤棉花糖 ----------
+    public int Burn = -1;                           // 0 一定烤好，1 一定烤焦，-1 看运气
+
+    // 火星和烟，不管在演哪一段都照样冒
+    void Embers()
+    {
+        FireT += dt; emberIn -= dt; readIn -= dt;
+        if (Poof >= 0 && (Poof += dt) > .5) Poof = -1;
+        if (Glint >= 0 && (Glint += dt) > .5) Glint = -1;
+        if (Fire > .7 && emberIn < 0)
+        {
+            emberIn = .35 + rnd.NextDouble() * .5;
+            Bits.Add(new Bit { Ember = true, X = BedSide * FireX + (rnd.NextDouble() - .5) * 12, Y = -24, VX = (rnd.NextDouble() - .5) * 12, VY = -26 - rnd.NextDouble() * 14, Life = .7 + rnd.NextDouble() * .4 });
+        }
+        if (Out >= 0) Out += dt;
+        if (Broke >= 0 && (Broke += dt) > 2) Broke = -1;
+    }
+
+    void Smoke(double x, double y, int kind) { Bits.Add(new Bit { Smoke = true, Kind = kind, X = x, Y = y, VX = (rnd.NextDouble() - .5) * 10, VY = -22 - rnd.NextDouble() * 8, Life = 1 + rnd.NextDouble() * .4 }); }
+
+    void Blow(int s, double y, double up = 0) { for (int i = 0; i < 3; i++) Bits.Add(new Bit { Dust = true, X = s * (18 + i * 3), Y = y + (i - 1) * 4, VX = s * (52 + i * 14), VY = (i - 1) * 7 - up, Life = .3 }); }
+
+    IEnumerable<int> Tip(double x, double y, double secs)
+    {
+        double fx = TipX, fy = TipY;
+        for (double t = 0; t < secs; t += dt) { double k = Smooth(t / secs); TipX = fx + (x - fx) * k; TipY = fy + (y - fy) * k; yield return 0; }
+        TipX = x; TipY = y;
+    }
+
+    // 东西掉进火里，溅起一圈火星
+    void Burst(int s, int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            double d = i - (n - 1) / 2.0;
+            Bits.Add(new Bit { Ember = true, X = s * FireX + d * 4, Y = -22, VX = d * 14, VY = -46 - rnd.NextDouble() * 24, G = 60, Life = .55 + rnd.NextDouble() * .3 });
+        }
+    }
+
+    // 从树枝上拿下来：收到手边，树枝往外一抽，顺手甩进火里，棉花糖留在手上
+    IEnumerable<int> OffStick(int s)
+    {
+        Raise(.1); gazeY = .5;
+        foreach (var _ in Tip(32, -18, .3)) yield return 0;
+        AtMouth = true; Stick = 0; Twig = 22; TwigTurn = 8; TwigY = -18;
+        for (double t = 0; t < .26; t += dt) { double k = t / .26; TwigX = 20 + 14 * k * k; yield return 0; }      // 先慢慢抽，再一下子出来
+        Raise(.3); gazeY = 0;
+        for (double t = 0; t < .36; t += dt)
+        {
+            double k = t / .36;
+            if (k > .4) Raise(.1);
+            TipY = -18 - Math.Sin(Math.PI * Math.Min(1, k * 1.6)) * 4;
+            TwigX = 34 + (FireX - 44) * k; TwigY = -18 - Math.Sin(Math.PI * k) * 20 + 6 * k; TwigTurn = 8 - 60 * k;
+            yield return 0;
+        }
+        Twig = 0; TipY = -18; Burst(s, 5);
+        foreach (var _ in Wait(.35)) yield return 0;
+    }
+
+    // 送到嘴边咬一口，放下来嚼
+    IEnumerable<int> Bite(int chews)
+    {
+        foreach (var _ in Tip(18, -15, .2)) yield return 0;
+        Bites--; Nod = 2;
+        foreach (var _ in Wait(.1)) yield return 0;
+        Nod = 0;
+        if (Bites == 0) yield break;
+        foreach (var _ in Tip(Bites == 2 ? 30 : 26, -18, .24)) yield return 0;       // 越吃越小，一直贴着手
+        foreach (var _ in Wait(.06)) yield return 0;
+        foreach (var _ in Chew(chews)) yield return 0;
+    }
+
+    void Love(int side) { Bits.Add(new Bit { X = side * 17, Y = Hat < 0 ? -34 : -52, VX = side * 4, VY = -14, Life = 1.4 }); }
+
+    IEnumerable<int> Chew(int n)
+    {
+        for (int i = 0; i < n; i++) { Nod = i % 2 == 0 ? 2 : 0; foreach (var _ in Wait(.13)) yield return 0; }
+        Nod = 0;
+    }
+
+    // 点一堆火，坐下来烤一串棉花糖。盯着烤就是金黄的，一走神就着了
+    IEnumerable<int> Roasting()
+    {
+        roastIn = 700 + rnd.NextDouble() * 600;
+        foreach (var _ in Room(FireX + 34)) yield return 0;
+        int s = BedSide;
+        double other = X - s * FireX;                         // 别把火生在雪人脚下
+        if (Scene != null && Math.Abs(X + s * FireX - Scene.X - SnowScene.ManX) < 50 && other - 34 > BedL && other + 34 < BedR) s = BedSide = -s;
+        bool burn = Burn < 0 ? rnd.Next(100) < 35 : Burn == 1;
+        tTurn = gazeX = s; gazeY = 1; Raise(.7);
+        foreach (var _ in Wait(.2)) yield return 0;
+        Raise(.2);
+        for (double t = 0; t < .3; t += dt) { Logs = Math.Max(.01, t / .3); yield return 0; }      // 木头丢过去
+        Logs = 1;
+        foreach (int d in new[] { -1, 1 }) Bits.Add(new Bit { Dust = true, X = s * FireX + d * 16, Y = -2, VX = d * 26, VY = -14, Life = .3 });
+        foreach (var _ in Wait(.3)) yield return 0;
+        tSink = 5; Raise(0);                                  // 坐下，吹两口气，火苗就起来了
+        foreach (var _ in Wait(.25)) yield return 0;
+        for (int i = 0; i < 2; i++)
+        {
+            tEye = .28; Nod = 2; Blow(s, -14);
+            foreach (var _ in Wait(.2)) yield return 0;
+            Nod = 0; tEye = 1;
+            double from = Fire, to = i == 0 ? .3 : 1;
+            for (double t = 0; t < .35; t += dt) { Fire = from + (to - from) * t / .35; yield return 0; }
+            Fire = to;
+        }
+        foreach (var _ in Wait(.25)) yield return 0;
+
+        Bites = 3; Roast = 0; Stick = 1; TipX = 24; TipY = -22; Raise(.25);       // 拿出来，伸到火上
+        foreach (var _ in Tip(FireX - 2, -34, .4)) yield return 0;
+        gazeY = 0;
+        if (!burn)
+        {
+            for (double t = 0; t < 5.6; t += dt)
+            {
+                Roast = Math.Min(2.35, t * .42);
+                bool turn = t > 2.7 && t < 2.98;              // 烤一会儿翻个面
+                if (t > 2.84) Flip = true;
+                TipY = turn ? -38 : -34 + (t % 1.6 < .8 ? 0 : 2);
+                Raise(turn ? .45 : .25);
+                hatTip = 0;
+                yield return 0;
+            }
+            tEye = 1.1;                                       // 好了
+            foreach (var _ in Tip(38, -30, .3)) yield return 0;
+            gazeY = .5;
+            for (int i = 0; i < 2; i++)                       // 烫，吹一吹
+            {
+                tEye = .28; Nod = 2; Blow(s, -20, 26);
+                foreach (var _ in Wait(.22)) yield return 0;
+                Nod = 0; tEye = 1;
+                foreach (var _ in Wait(.24)) yield return 0;
+            }
+            foreach (var _ in OffStick(s)) yield return 0;
+            Happy = true; gazeX = gazeY = 0; tTurn = s * .5;
+            foreach (var _ in Bite(4)) yield return 0;
+            foreach (var _ in Bite(4)) yield return 0;
+            foreach (var _ in Bite(0)) yield return 0;
+            AtMouth = false; Raise(0); tTurn = 0;
+            foreach (var _ in Chew(6)) yield return 0;
+            tSink = 6;                                        // 咽下去，回味一会儿，才开心得冒爱心
+            foreach (var _ in Wait(.7)) yield return 0;
+            tSink = 2; Hands(.35); Love(-1);
+            foreach (var _ in Wait(.4)) yield return 0;
+            Love(1); tSink = 0; Hands(.7);
+            foreach (var _ in Wait(.3)) yield return 0;
+            for (double t = 0; t < .95; t += dt) { Cheer(t, true); yield return 0; }
+            Hop = 0; Hands(.3); tSink = 2;
+            foreach (var _ in Wait(.25)) yield return 0;
+            Hands(0); tSink = 4;
+            foreach (var _ in Wait(.45)) yield return 0;
+            Happy = false;
+        }
+        else
+        {
+            for (double t = 0; t < 1.9; t += dt) { Roast = t * .5; TipY = -34 + (t % 1.6 < .8 ? 0 : 2); yield return 0; }
+            tTurn = gazeX = -s; gazeY = -1; hatTip = 2.6;     // 走神了，望着别处吹口哨
+            int blown = 0; double smoke = 0;
+            TipY = -32;
+            for (double t = 0; t < 3; t += dt)
+            {
+                Roast = Math.Min(4.7, .95 + t * 1.5);
+                if (t >= .3 + blown * .62 && blown < 4) Bits.Add(new Bit { Note = true, Kind = blown++ % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -28, VX = -s * 5, VY = -13, Life = 1.3 });
+                if (t > 1.9) Ablaze = true;
+                smoke -= dt;
+                if (t > 1.3 && smoke < 0) { smoke = .22; Smoke(s * TipX, TipY - (Ablaze ? 18 : 8), t > 2.2 ? 0 : 1); }
+                yield return 0;
+            }
+            hatTip = 0; tTurn = gazeX = s; gazeY = 0; tEye = 1.3; tSink = 0; Drops = -s; Raise(.6);      // 糟了
+            foreach (var _ in Tip(42, -40, .16)) yield return 0;
+            foreach (var _ in Wait(.3)) yield return 0;
+            for (int i = 0; i < 3; i++)                       // 使劲吹
+            {
+                tEye = .28; Nod = 2; Blow(s, -26, 34);
+                foreach (var _ in Wait(.14)) yield return 0;
+                Nod = 0; tEye = 1.2;
+                if (i == 2) { Ablaze = false; for (int n = 0; n < 3; n++) Smoke(s * TipX + (n - 1) * 5, TipY - 8 - n * 3, n % 2); }
+                foreach (var _ in Wait(.16)) yield return 0;
+            }
+            Drops = 0; tEye = 1; tSink = 5; Raise(.1);
+            foreach (var _ in Tip(32, -24, .35)) yield return 0;
+            gazeY = .5;
+            smoke = .2;
+            tEye = 1.1;
+            for (double t = 0; t < .8; t += dt)               // 盯着这块黑炭
+            {
+                smoke -= dt;
+                if (smoke < 0) { smoke = .45; Smoke(s * TipX, TipY - 8, 1); }
+                yield return 0;
+            }
+            Broke = 0; tTurn = gazeX = 0; gazeY = -1;         // 心碎了
+            foreach (var _ in Wait(.72)) yield return 0;
+            gazeY = 1; tEye = .28; tSink = 6; Nod = 2;
+            foreach (var _ in Wait(1.15)) yield return 0;
+            Nod = 0; tEye = 1; tSink = 3; tTurn = gazeX = s; gazeY = 0;
+            foreach (var _ in Wait(.2)) yield return 0;
+            Raise(.9);                                        // 举起来，连树枝一起丢进火里
+            foreach (var _ in Tip(26, -44, .22)) yield return 0;
+            foreach (var _ in Wait(.1)) yield return 0;
+            Stick = 0; Twig = 14; Raise(.1); tSink = 5;
+            for (double t = 0; t < .42; t += dt)
+            {
+                double k = t / .42;
+                TwigTurn = 60 - 130 * k; TwigX = 18 + (FireX - 22) * k; TwigY = -32 - Math.Sin(Math.PI * k) * 18 + 10 * k;
+                yield return 0;
+            }
+            Twig = 0; Bites = 0; Burst(s, 7);
+            for (int i = 0; i < 3; i++) Smoke(s * FireX + (i - 1) * 6, -30 - i * 4, i % 2);
+            foreach (var _ in Wait(.7)) yield return 0;
+            tEye = .28; Nod = 2;                              // 叹口气
+            foreach (var _ in Wait(.55)) yield return 0;
+            Nod = 0; tEye = 1;
+            foreach (var _ in Wait(.25)) yield return 0;
+        }
+
+        tTurn = gazeX = s; gazeY = 1; Raise(.3); tSink = 4;   // 吹灭，收走
+        foreach (var _ in Wait(.2)) yield return 0;
+        tEye = .28; Nod = 2; Blow(s, -14);
+        for (double t = 0; t < .3; t += dt) { Fire = 1 - t / .3; yield return 0; }
+        Fire = 0; Nod = 0; tEye = 1;
+        Smoke(s * FireX, -10, 1); Smoke(s * FireX + 4, -14, 1);
+        foreach (var _ in Wait(.5)) yield return 0;
+        Raise(.7); Out = 0;
+        foreach (var _ in Wait(.09)) yield return 0;
+        Logs = 0;
+        foreach (var _ in Wait(.4)) yield return 0;
+        Out = -1; Raise(0); tSink = 0; gazeX = gazeY = 0; tTurn = 0;
+        foreach (var _ in Wait(.4)) yield return 0;
+    }
+
     // ---------- 钓鱼 ----------
     // 甩竿，等鱼上钩，拉上来举给你看，再收起来
     IEnumerable<int> GoFishing()
@@ -1801,7 +2257,7 @@ class Pet
     }
 
     // 忙着别的事（睡觉、堆雪人、滑雪橇、拿着时间、晕着、正戴耳机……）就先不理会
-    bool Pettable { get { return greeted && !Dragging && !Airborne && !Hanging && !Building && !InBed && Lap == 0 && Rod == 0 && VX == 0 && !Skates && !skating && !HasCard && !Strain
+    bool Pettable { get { return greeted && !Dragging && !Airborne && !Hanging && !Building && !InBed && !Chair && Logs == 0 && Lap == 0 && Rod == 0 && VX == 0 && !Skates && !skating && !HasCard && !Strain
         && !Dizzy && !Shaking && Angle == 0 && HatDown < 1 && WipeSide == 0 && Drops == 0 && !(Phones > 0 && Phones < 1); } }
 
     // 手有没有在头上来回蹭：每次掉头算一下，隔太久就重新数
