@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-class Bit { public bool Bubble, Ember, Smoke, Ribbon, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
+class Bit { public bool Stay, Bubble, Ember, Smoke, Ribbon, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
 
 // 果冻：被压一下就扁，弹回来会过头，抖几下才停。S > 0 是压扁，< 0 是拉长
 class Jelly
@@ -138,7 +138,7 @@ class Pet
     public int BedSide = -1;
     public bool InBed { get { return Lie > 0 || Cover > 0 || Bed > 0 || Lamp > 0 || Rise > 0; } }
     static bool Part(double v, double full) { return v > 0 && v < full; }
-    public bool Tucking { get { return Part(Lie, 1) || Part(Cover, 1) || Part(Bed, 1) || Part(Lamp, 1) || Rise > 0 && Rise != Mattress || InBed && (Soft.Moving || BedSoft.Moving || LampSoft.Moving) || sliding || reeling || Loosed && sledHops < 3 || SledPuff >= 0 || Strain || Tap > 0 || WipeSide != 0; } }
+    public bool Tucking { get { return Part(Lie, 1) || Part(Cover, 1) || Part(Bed, 1) || Part(Lamp, 1) || Rise > 0 && Rise != Mattress || InBed && (Soft.Moving || BedSoft.Moving || LampSoft.Moving) || sliding || reeling || Bam >= 0 || Loosed && sledHops < 3 || SledPuff >= 0 || Strain || Tap > 0 || WipeSide != 0; } }
     double tLie, tCover, tBed, tLamp, tRise;
     public const double BedHead = 72, BedFoot = 40; // 床（连台灯）从床中心往头、往脚各伸出多远
     const double BedAway = 66;                      // 床摆在旁边多远
@@ -200,9 +200,11 @@ class Pet
     public bool Skates;
     // 撞飞的雪橇：在屏幕上的位置、转了多少度。落地弹两下，躺在那儿，等它爬起来再收走
     public bool Loosed;
+    public double Bam = -1, BamX, BamY;             // 撞墙那一下的星芒过了多久，在哪
     public double SledX, SledY, SledA, SledPuff = -1;
     double sledVX, sledVY, sledSpin, sledFloor;
     int sledHops;
+    double wasX, wasY;
     public double SledTop { get { return Math.Min(SledY, sledFloor - 27 * Math.Abs(Math.Sin(SledA * Math.PI / 180))); } }      // 斜着的时候抬高一点，两头不插进地里
     public double Push;
     public int SledDir { get { return -BedSide; } }  // 雪橇头朝哪边（撞翻时脑袋正好朝反方向倒）
@@ -307,7 +309,7 @@ class Pet
         tArmL = tArmR = 0; tEye = 1; tSink = 0; tLean = 0; tTilt = 0; Shaking = Dizzy = Stars = false; gazeX = gazeY = 0;
         tLie = tCover = tBed = tLamp = tRise = 0;
         Grooving = false; Nod = Bounce = 0; Phones = wearing ? 1 : 0;
-        skating = Skates = Loosed = false; SledPuff = -1; tPush = pomPull = 0;
+        skating = Skates = Loosed = false; SledPuff = Bam = -1; tPush = pomPull = 0;
         HasCard = CardSunk = Knocking = sliding = Strain = false; Tap = tTap = 0;
         WipeSide = 0; Drops = 0;
         Fond = Happy = false; hatTip = 0;
@@ -388,6 +390,8 @@ class Pet
         }
         Embers();
         FlySled();
+        foreach (var b in Bits) if (b.Stay) { b.X -= X - wasX; b.Y -= Y - wasY; }       // 留在原地的，不跟着它走
+        wasX = X; wasY = Y;
         foreach (var b in Bits) { b.Age += dt; b.VY += b.G * dt; if (b.Ribbon) { b.VY = Math.Min(b.VY, 26 + b.Kind * 3); b.VX *= 1 - Math.Min(1, 2.2 * dt); } b.X += b.VX * dt; b.Y += b.VY * dt; }
         Bits.RemoveAll(b => b.Age > b.Life || (b.Dust || b.Ribbon) && b.G > 0 && b.VY > 0 && b.Y > -1);      // 雪粒落地就没了
 
@@ -2234,7 +2238,10 @@ class Pet
         if (wall)
         {
             VX = 0; Strain = true; tLean = dir; tSink = 3; pomPull = dir * 9;
-            Chips(8, -dir, dir * 20, -18);
+            Bam = 0; BamX = X + dir * 20; BamY = Y - 30;
+            Chips(6, -dir, dir * 20, -18);
+            for (int i = 0; i < 16; i++)                      // 墙上震下来的雪
+                Bits.Add(new Bit { Dust = true, Stay = true, White = i % 3 != 0, X = dir * (23 - rnd.NextDouble() * 5), Y = -20 - rnd.NextDouble() * 50, VX = -dir * (15 + rnd.NextDouble() * 75), VY = -50 + rnd.NextDouble() * 50, G = 230, Life = .9 });
             double from = Tilt;
             for (double t = 0; t < .1; t += dt)               // 身子收不住，一下子拍到墙上
             {
@@ -2276,6 +2283,8 @@ class Pet
 
     void FlySled()
     {
+        if (Bam >= 0) Bam += dt;
+        if (Bam > .3) Bam = -1;
         if (SledPuff >= 0) SledPuff += dt;
         if (SledPuff > .5) SledPuff = -1;
         if (Loosed && Math.Abs(SledX - X) > 112) { Loosed = false; SledPuff = 0; }        // 离得太远，画不下了

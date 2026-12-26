@@ -2,6 +2,7 @@
 import Foundation
 
 class Bit: Obj {
+    var Stay: Bool = false
     var Bubble: Bool = false
     var Ember: Bool = false
     var Smoke: Bool = false
@@ -270,7 +271,7 @@ class Pet: Obj {
     }
 
     var Tucking: Bool {
-        return Pet.Part(self.Lie, 1.0) || Pet.Part(self.Cover, 1.0) || Pet.Part(self.Bed, 1.0) || Pet.Part(self.Lamp, 1.0) || self.Rise > 0.0 && self.Rise != Pet.Mattress || self.InBed && (self.Soft.Moving || self.BedSoft.Moving || self.LampSoft.Moving) || self.sliding || self.reeling || self.Loosed && self.sledHops < 3 || self.SledPuff >= 0.0 || self.Strain || self.Tap > 0.0 || self.WipeSide != 0
+        return Pet.Part(self.Lie, 1.0) || Pet.Part(self.Cover, 1.0) || Pet.Part(self.Bed, 1.0) || Pet.Part(self.Lamp, 1.0) || self.Rise > 0.0 && self.Rise != Pet.Mattress || self.InBed && (self.Soft.Moving || self.BedSoft.Moving || self.LampSoft.Moving) || self.sliding || self.reeling || self.Bam >= 0.0 || self.Loosed && self.sledHops < 3 || self.SledPuff >= 0.0 || self.Strain || self.Tap > 0.0 || self.WipeSide != 0
     }
     var tLie: Double = 0
     var tCover: Double = 0
@@ -374,6 +375,9 @@ class Pet: Obj {
     var Skates: Bool = false
     // 撞飞的雪橇：在屏幕上的位置、转了多少度。落地弹两下，躺在那儿，等它爬起来再收走
     var Loosed: Bool = false
+    var Bam: Double = -1.0
+    var BamX: Double = 0
+    var BamY: Double = 0   // 撞墙那一下的星芒过了多久，在哪
     var SledX: Double = 0
     var SledY: Double = 0
     var SledA: Double = 0
@@ -383,6 +387,8 @@ class Pet: Obj {
     var sledSpin: Double = 0
     var sledFloor: Double = 0
     var sledHops: Int = 0
+    var wasX: Double = 0
+    var wasY: Double = 0
 
     var SledTop: Double {   // 斜着的时候抬高一点，两头不插进地里
         return min(self.SledY, self.sledFloor - 27.0 * abs(sin(self.SledA * Double.pi / 180.0)))
@@ -551,7 +557,7 @@ class Pet: Obj {
         self.Bounce = 0.0; self.Nod = 0.0
         self.Phones = self.wearing ? 1.0 : 0.0
         self.Loosed = false; self.Skates = false; self.skating = false
-        self.SledPuff = -1.0
+        self.Bam = -1.0; self.SledPuff = -1.0
         self.pomPull = 0.0; self.tPush = 0.0
         self.Strain = false; self.sliding = false; self.Knocking = false; self.CardSunk = false; self.HasCard = false
         self.tTap = 0.0; self.Tap = 0.0
@@ -693,6 +699,14 @@ class Pet: Obj {
         }
         self.Embers()
         self.FlySled()
+        for b in self.Bits {
+            if b.Stay {
+                b.X -= self.X - self.wasX
+                b.Y -= self.Y - self.wasY
+            }
+        }
+        self.wasX = self.X
+        self.wasY = self.Y
         for b in self.Bits {
             b.Age += self.dt
             b.VY += b.G * self.dt
@@ -3898,7 +3912,17 @@ class Pet: Obj {
             self.tLean = Double(dir)
             self.tSink = 3.0
             self.pomPull = Double(dir * 9)
-            self.Chips(8, -dir, Double(dir * 20), -18.0)
+            self.Bam = 0.0
+            self.BamX = self.X + Double(dir * 20)
+            self.BamY = self.Y - 30.0
+            self.Chips(6, -dir, Double(dir * 20), -18.0)
+            do {
+                var i: Int = 0
+                while i < 16 {
+                    self.Bits.Add(with(Bit()) { o in o.Dust = true; o.Stay = true; o.White = i % 3 != 0; o.X = Double(dir) * (23.0 - self.rnd.NextDouble() * 5.0); o.Y = -20.0 - self.rnd.NextDouble() * 50.0; o.VX = -Double(dir) * (15.0 + self.rnd.NextDouble() * 75.0); o.VY = -50.0 + self.rnd.NextDouble() * 50.0; o.G = 230.0; o.Life = 0.9 })
+                    i += 1
+                }
+            }
             var from: Double = self.Tilt
             do {
                 var t: Double = 0.0
@@ -3989,6 +4013,12 @@ class Pet: Obj {
     }
 
     func FlySled() {
+        if self.Bam >= 0.0 {
+            self.Bam += self.dt
+        }
+        if self.Bam > 0.3 {
+            self.Bam = -1.0
+        }
         if self.SledPuff >= 0.0 {
             self.SledPuff += self.dt
         }

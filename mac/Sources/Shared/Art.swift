@@ -159,6 +159,9 @@ enum Art {
         if p.Broke >= 0.0 {
             Art.DrawBroken(dc, p)
         }
+        if p.Bam >= 0.0 {
+            Art.DrawBam(dc, p)
+        }
         if p.Poof >= 0.0 {
             Art.DrawChairPuff(dc, p)
         }
@@ -1876,6 +1879,54 @@ enum Art {
                     }
                 }
                 r += 1
+            }
+        }
+    }
+    // 撞上那一下：先是一个小点，炸成一颗大星芒，再散成一圈短线
+    static let BamMap: [String] = [".......y.......", ".......y.......", "..y...yyy...y..", "...yy.yoy.yy...", "...yyyowoyyy...", "....yowwwoy....", "..yyowwwwwoyy..", "yyyowwwwwwwoyyy", "..yyowwwwwoyy..", "....yowwwoy....", "...yyyowoyyy...", "...yy.yoy.yy...", "..y...yyy...y..", ".......y.......", ".......y......."]
+
+    static func DrawBam(_ dc: DrawingContext!, _ p: Pet!) {
+        var x: Double = round2((p.BamX - p.X) / Art.Cell)
+        var y: Double = round2((p.BamY - p.Y) / Art.Cell)
+        if p.Bam < 0.035 {
+            Art.Box(dc, Art.White, x - 2.0, y - 1.0, 5.0, 3.0)
+            Art.Box(dc, Art.White, x - 1.0, y - 2.0, 3.0, 5.0)
+            return
+        }
+        if p.Bam < 0.13 {
+            do {
+                var r: Int = 0
+                while r < 15 {
+                    do {
+                        var c: Int = 0
+                        while c < 15 {
+                            if Art.BamMap[r][c] != chr(".") {
+                                Art.Box(dc, Art.BamMap[r][c] == chr("w") ? Art.White : Art.BamMap[r][c] == chr("o") ? Art.Flame[chr("w")]! : Art.RayInk, x - 7.0 + Double(c), y - 7.0 + Double(r), 1.0, 1.0)
+                            }
+                            c += 1
+                        }
+                    }
+                    r += 1
+                }
+            }
+            return
+        }
+        var far: Double = 7.0 + floor((p.Bam - 0.13) / 0.035) * 1.5
+        var size: Double = p.Bam < 0.23 ? 3.0 : 2.0
+        do {
+            var i: Int = 0
+            while i < 8 {
+                var a: Double = (Double(i) + 0.5) * Double.pi / 4.0
+                var cos: Double = cos(a)
+                var sin: Double = sin(a)
+                do {
+                    var k: Double = 0.0
+                    while k < size {
+                        Art.Box(dc, Art.RayInk, round2(x + cos * (far + k)), round2(y + sin * (far + k)), 1.0, 1.0)
+                        k += 1
+                    }
+                }
+                i += 1
             }
         }
     }

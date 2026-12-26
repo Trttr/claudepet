@@ -251,6 +251,7 @@ static class Art
         if (p.Twig > 0) DrawTwig(dc, p);
         if (p.AtMouth) DrawMallow(dc, p, Math.Round(p.BedSide * p.TipX / Cell), Math.Round(p.TipY / Cell));
         if (p.Broke >= 0) DrawBroken(dc, p);
+        if (p.Bam >= 0) DrawBam(dc, p);
         if (p.Poof >= 0) DrawChairPuff(dc, p);
         if (hop > 0) dc.Pop();
         if (p.Stars) Stars(dc, p, true);
@@ -1383,6 +1384,30 @@ static class Art
                 if (i < 0 || i >= w || j < 0 || j >= h || SledMap[j][i] == '.') continue;
                 dc.DrawRectangle(SledInk[SledMap[j][i]], null, new Rect(x + (dir > 0 ? c + 1 : -c - 2) * Cell, y + (r - 2) * Cell, Cell, Cell));
             }
+    }
+
+    // 撞上那一下：先是一个小点，炸成一颗大星芒，再散成一圈短线
+    static readonly string[] BamMap = {
+        ".......y.......", ".......y.......", "..y...yyy...y..", "...yy.yoy.yy...", "...yyyowoyyy...", "....yowwwoy....", "..yyowwwwwoyy..", "yyyowwwwwwwoyyy",
+        "..yyowwwwwoyy..", "....yowwwoy....", "...yyyowoyyy...", "...yy.yoy.yy...", "..y...yyy...y..", ".......y.......", ".......y......." };
+
+    static void DrawBam(DrawingContext dc, Pet p)
+    {
+        double x = Math.Round((p.BamX - p.X) / Cell), y = Math.Round((p.BamY - p.Y) / Cell);
+        if (p.Bam < .035) { Box(dc, White, x - 2, y - 1, 5, 3); Box(dc, White, x - 1, y - 2, 3, 5); return; }
+        if (p.Bam < .13)
+        {
+            for (int r = 0; r < 15; r++)
+                for (int c = 0; c < 15; c++)
+                    if (BamMap[r][c] != '.') Box(dc, BamMap[r][c] == 'w' ? White : BamMap[r][c] == 'o' ? Flame['w'] : RayInk, x - 7 + c, y - 7 + r, 1, 1);
+            return;
+        }
+        double far = 7 + Math.Floor((p.Bam - .13) / .035) * 1.5, size = p.Bam < .23 ? 3 : 2;
+        for (int i = 0; i < 8; i++)
+        {
+            double a = (i + .5) * Math.PI / 4, cos = Math.Cos(a), sin = Math.Sin(a);
+            for (double k = 0; k < size; k++) Box(dc, RayInk, Math.Round(x + cos * (far + k)), Math.Round(y + sin * (far + k)), 1, 1);
+        }
     }
 
     static void DrawSledPuff(DrawingContext dc, Pet p)
