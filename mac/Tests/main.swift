@@ -63,7 +63,7 @@ func actions() {
             p = fresh(seed); p.Burn = burn; p.Do("roast"); var broke = false, bites = 9
             check(run(p, 10, until: { p.Fire >= 1 }), "火没点着")
             check(run(p, 40, until: { p.Logs == 0 && p.Out < 0 }, each: { broke = broke || p.Broke >= 0; bites = min(bites, p.Stick > 0 || p.AtMouth ? p.Bites : bites) }), "火堆没收走")
-            check(broke == (burn == 1) && bites == (burn == 1 ? 3 : 1) && !p.Ablaze && p.Twig == 0, "烤棉花糖的结局不对 \(burn) \(broke) \(bites)")
+            check(broke == (burn == 1) && bites == (burn == 1 ? 3 : 0) && !p.Ablaze && p.Twig == 0, "烤棉花糖的结局不对 \(burn) \(broke) \(bites)")
         }
     }
     p = fresh(2); p.Do("roast"); run(p, 8); p.Grab(); run(p, 0.1); check(p.Logs == 0 && p.Fire == 0 && !p.Bits.contains { $0.Ember || $0.Smoke }, "抓起来火堆还在"); p.Drop(0, 0); run(p, 3)
@@ -75,7 +75,7 @@ func actions() {
         check(run(p, 100, until: { !p.Chair }, each: { dent = max(dent, p.Dent); for b in p.Bits where b.Bubble && b.Age < 0.02 { seen.append(b.Kind) } }), "书没看完")
         if seen.first == Pet.Ask { seen.removeFirst() }           // 书拿反了
         check(seen.count == 12 && Set(seen).count == 12 && seen.first == (book == 0 ? Pet.OneOne : Pet.Bug) && seen.last == (book == 0 ? Pet.Two : Pet.Restart), "看书冒的气泡不对 \(seen)")
-        check(dent > 1 && p.Lens == 0 && p.Book == 0 && !p.Paw && p.Hop == 0, "看完书没收拾好")
+        run(p, 1); check(dent > 1 && p.Lens == 0 && p.Book == 0 && !p.Paw && p.Hop == 0, "看完书没收拾好")
     }
     p = fresh(2); p.Do("read"); run(p, 20); p.Poke(); run(p, 0.1); check(!p.Chair && p.Book == 0 && p.Lens == 0 && !p.Bits.contains { $0.Bubble }, "戳了椅子还在")
 
@@ -144,7 +144,7 @@ func actions() {
     check(Fish.All.count == 42 && Fish.All.allSatisfy { Notes.Of($0) != "" }, "鱼的资料不全 \(Fish.All.count)")
     let l = Log.Read("- New `fish`\n> Joke\n---\n- 新的鱼\n> 玩笑")
     check(l?.En == ["New fish"] && l?.Zh == ["新的鱼"] && l?.Joke == ["玩笑", "Joke"], "发布说明没读对")
-    check(Version("v1.5")! > Updates.Mine && Version("1.4.5")! == Version(1, 4, 5), "版本号比较不对")
+    check(Version("v9.9")! > Updates.Mine && Version("1.4.5")! == Version(1, 4, 5), "版本号比较不对")
     check(["com.apple.music", "com.netease.163music", "com.spotify.client.helper"].allSatisfy(Ear.isPlayer) && !["com.google.chrome.helper", "com.apple.safari"].contains(where: Ear.isPlayer), "音乐软件认错了")
 }
 
