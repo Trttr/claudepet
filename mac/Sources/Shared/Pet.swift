@@ -2,8 +2,11 @@
 import Foundation
 
 class Bit: Obj {
+    var Stay: Bool = false
+    var Bubble: Bool = false
+    var Ember: Bool = false
+    var Smoke: Bool = false
     var Ribbon: Bool = false
-    var Sled: Bool = false
     var White: Bool = false
     var Sweat: Bool = false
     var Note: Bool = false
@@ -268,7 +271,7 @@ class Pet: Obj {
     }
 
     var Tucking: Bool {
-        return Pet.Part(self.Lie, 1.0) || Pet.Part(self.Cover, 1.0) || Pet.Part(self.Bed, 1.0) || Pet.Part(self.Lamp, 1.0) || self.Rise > 0.0 && self.Rise != Pet.Mattress || self.InBed && (self.Soft.Moving || self.BedSoft.Moving || self.LampSoft.Moving) || self.sliding || self.reeling || self.Strain || self.Tap > 0.0 || self.WipeSide != 0
+        return Pet.Part(self.Lie, 1.0) || Pet.Part(self.Cover, 1.0) || Pet.Part(self.Bed, 1.0) || Pet.Part(self.Lamp, 1.0) || self.Rise > 0.0 && self.Rise != Pet.Mattress || self.InBed && (self.Soft.Moving || self.BedSoft.Moving || self.LampSoft.Moving) || self.sliding || self.reeling || self.Bam >= 0.0 || self.Loosed && self.sledHops < 3 || self.SledPuff >= 0.0 || self.Strain || self.Tap > 0.0 || self.WipeSide != 0
     }
     var tLie: Double = 0
     var tCover: Double = 0
@@ -326,9 +329,70 @@ class Pet: Obj {
     var reeling: Bool = false
     var tBoth: Double = 0
     var fishIn: Double = 240.0
+    var roastIn: Double = 420.0
     var lately: [Fish] = [Fish]()   // 最近钓过的，先不重复
+    // 烤棉花糖：火堆在 BedSide 那边。Logs 木头摆好的进度，Fire 火有多旺，Stick 树枝拿出来没有，Tip 是棉花糖的中心（X 朝火那边为正）
+    var Logs: Double = 0
+    var Fire: Double = 0
+    var FireT: Double = 0
+    var Stick: Double = 0
+    var TipX: Double = 0
+    var TipY: Double = 0
+    var Roast: Double = 0
+    var Out: Double = -1.0   // Roast 0 生的 ~ 4 焦的，Out 收走时那团烟过了多久
+    var Twig: Double = 0
+    var TwigX: Double = 0
+    var TwigY: Double = 0
+    var TwigTurn: Double = 0   // 抽出来的树枝：Twig 有多长，朝里那头在哪，往上翘多少度
+    var Broke: Double = -1.0   // 心碎了多久，-1 没有
+    var Bites: Int = 0   // 棉花糖还剩几口
+    var Ablaze: Bool = false
+    var Flip: Bool = false
+    var AtMouth: Bool = false   // 着火了，翻过面了，拿在手里了
+    static let FireX: Double = 54.0
+    var emberIn: Double = 0
+    // 看书：Chair 椅子在不在，Poof 椅子出现或收走时那团烟过了多久，Book 书拿出来多少，PageT 翻页翻到哪了（-1 没在翻），Lens 单片眼镜戴上多少，Glint 镜片反光多久了
+    var Chair: Bool = false
+    var Poof: Double = -1.0
+    var Book: Double = 0
+    var PageT: Double = -1.0
+    var Lens: Double = 0
+    var Glint: Double = -1.0
+    var LensX: Double = 0
+    var LensY: Double = 0
+    var PawX: Double = 0
+    var PawY: Double = 0   // 眼镜离眼睛多远（格），右手在哪
+    var Paw: Bool = false
+    var Pocket: Bool = false
+    var LensOn: Bool = false   // 右手单独画；正在口袋里掏；戴好了（那只眼睛看起来大一圈）
+    var BookBack: Bool = false
+    var Turning: Double = 0   // 书拿反了；转书转到哪了，0~1
+    var Dent: Double = 0   // 坐垫被压下去多少
+    var Subject: Int = -1   // 0 一定拿数学书，1 一定拿编程书，-1 随便拿
+    var Study: Double = 0.0   // 隔几秒冒一个气泡，0 就是平常的速度（一共看一分钟左右）
+    var readIn: Double = 600.0
     // 滑雪橇：Skates 踩着雪橇，Push 发力的幅度，bonk 撞上了哪边的墙
     var Skates: Bool = false
+    // 撞飞的雪橇：在屏幕上的位置、转了多少度。落地弹两下，躺在那儿，等它爬起来再收走
+    var Loosed: Bool = false
+    var Bam: Double = -1.0
+    var BamX: Double = 0
+    var BamY: Double = 0   // 撞墙那一下的星芒过了多久，在哪
+    var SledX: Double = 0
+    var SledY: Double = 0
+    var SledA: Double = 0
+    var SledPuff: Double = -1.0
+    var sledVX: Double = 0
+    var sledVY: Double = 0
+    var sledSpin: Double = 0
+    var sledFloor: Double = 0
+    var sledHops: Int = 0
+    var wasX: Double = 0
+    var wasY: Double = 0
+
+    var SledTop: Double {   // 斜着的时候抬高一点，两头不插进地里
+        return min(self.SledY, self.sledFloor - 27.0 * abs(sin(self.SledA * Double.pi / 180.0)))
+    }
     var Push: Double = 0
 
     var SledDir: Int {   // 雪橇头朝哪边（撞翻时脑袋正好朝反方向倒）
@@ -396,6 +460,10 @@ class Pet: Obj {
             a = go { try self.Code() }
         case "fish":
             a = go { try self.GoFishing() }
+        case "roast":
+            a = go { try self.Roasting() }
+        case "read":
+            a = go { try self.Reading() }
         case "news":
             a = go { try self.Tell() }
         default: break
@@ -427,7 +495,7 @@ class Pet: Obj {
             self.On = nil
         }
         self.tHatDown = 0.0
-        self.Bits.RemoveAll({ (b: Bit) -> Bool in b.Z || b.Ribbon })   // 被叫醒，zzz 立刻消失
+        self.Bits.RemoveAll({ (b: Bit) -> Bool in b.Z || b.Ribbon || b.Ember || b.Smoke || b.Bubble })   // 被叫醒，zzz 立刻消失
         self.lieRate = 10.0
         self.Lamp = 0.0; self.Bed = 0.0; self.Cover = 0.0
         self.LampOn = false
@@ -488,7 +556,8 @@ class Pet: Obj {
         self.Grooving = false
         self.Bounce = 0.0; self.Nod = 0.0
         self.Phones = self.wearing ? 1.0 : 0.0
-        self.Skates = false; self.skating = false
+        self.Loosed = false; self.Skates = false; self.skating = false
+        self.Bam = -1.0; self.SledPuff = -1.0
         self.pomPull = 0.0; self.tPush = 0.0
         self.Strain = false; self.sliding = false; self.Knocking = false; self.CardSunk = false; self.HasCard = false
         self.tTap = 0.0; self.Tap = 0.0
@@ -496,6 +565,14 @@ class Pet: Obj {
         self.Drops = 0
         self.Happy = false; self.Fond = false
         self.hatTip = 0.0
+        self.BookBack = false; self.LensOn = false; self.Pocket = false; self.Paw = false; self.Chair = false
+        self.Turning = 0.0; self.Dent = 0.0; self.Lens = 0.0; self.Book = 0.0
+        self.Glint = -1.0; self.PageT = -1.0; self.Poof = -1.0
+        self.Roast = 0.0; self.Twig = 0.0; self.Stick = 0.0; self.Fire = 0.0; self.Logs = 0.0
+        self.Broke = -1.0
+        self.Out = -1.0
+        self.Bites = 0
+        self.AtMouth = false; self.Flip = false; self.Ablaze = false
         self.Stow = 0.0; self.LapBar = 0.0; self.LapText = 0.0; self.LapOpen = 0.0; self.tLap = 0.0; self.Lap = 0.0
         self.Idea = -1.0; self.Thought = -1.0
         self.ToeUp = 0; self.Toe = 0
@@ -569,6 +646,7 @@ class Pet: Obj {
         self.codeIn -= self.dt
         self.snowIn -= self.dt
         self.fishIn -= self.dt
+        self.roastIn -= self.dt
         self.Ring += self.dt
         self.Both = self.Toward(self.Both, self.tBoth, 9.0)
         self.Soft.Step(self.dt)
@@ -619,6 +697,16 @@ class Pet: Obj {
                 self.Bits.Add(with(Bit()) { o in o.Note = true; o.Kind = self.rnd.Next(2); o.X = Double(s * (20 + self.rnd.Next(4))); o.Y = -46.0; o.VX = Double(s * 4); o.VY = -13.0; o.Life = 1.7 })
             }
         }
+        self.Embers()
+        self.FlySled()
+        for b in self.Bits {
+            if b.Stay {
+                b.X -= self.X - self.wasX
+                b.Y -= self.Y - self.wasY
+            }
+        }
+        self.wasX = self.X
+        self.wasY = self.Y
         for b in self.Bits {
             b.Age += self.dt
             b.VY += b.G * self.dt
@@ -1351,6 +1439,9 @@ class Pet: Obj {
             if self.codeIn < 0.0 && self.rnd.Next(6) == 0 {
                 return go { try self.Code() }
             }
+            if self.readIn < 0.0 && self.rnd.Next(6) == 0 {
+                return go { try self.Reading() }
+            }
             if self.fishIn < 0.0 && self.rnd.Next(6) == 0 {
                 return go { try self.GoFishing() }
             }
@@ -1395,6 +1486,12 @@ class Pet: Obj {
         }
         if self.fishIn < 0.0 && self.rnd.Next(100) < 60 {
             return go { try self.GoFishing() }
+        }
+        if self.roastIn < 0.0 && self.rnd.Next(100) < 60 {
+            return go { try self.Roasting() }
+        }
+        if self.readIn < 0.0 && self.rnd.Next(100) < 60 {
+            return go { try self.Reading() }
         }
         if self.Scene != nil || self.Globe != nil || r < 95 && self.snowIn > 0.0 {
             return go { try self.Wave() }
@@ -2367,6 +2464,864 @@ class Pet: Obj {
     func Hands(_ arm: Double) {
         self.tArmR = arm; self.tArmL = self.tArmR
     }
+    // ---------- 看书 ----------
+    static let Seat: Double = 8.0   // 坐在椅子上抬高多少
+    // 冒出来的气泡。两本书随机拿一本：数学书从 1+1 学起，编程书从一只虫子学起，中间随便抽几样，
+    // 学晕了，又想通了，结果想通的是 1+1=2，或者重启一下就好
+    static let OneOne: Int = 0
+    static let Two: Int = 1
+    static let Bug: Int = 21
+    static let Restart: Int = 22
+    static let Symbols: Int = 36
+    static let Muddle: Int = 100
+    static let Ask: Int = 101
+    static let Aha: Int = 102
+    static let Bulb: Int = 103
+    var Coding: Bool = false   // 拿的是编程书
+    var unread: [[Int]] = [[Int](), [Int]()]   // 两本书各自还没抽到的，抽完再从头来
+
+    func Lesson() -> [Int] {
+        var all: [Int] = [self.Coding ? Pet.Bug : Pet.OneOne]
+        var b: Int = self.Coding ? 1 : 0
+        while all.Count < 7 {
+            if self.unread[b].Count == 0 {
+                do {
+                    var i: Int = self.Coding ? Pet.Bug + 2 : 2
+                    while i < (self.Coding ? Pet.Symbols : Pet.Bug) {
+                        if !all.Contains(i) {
+                            self.unread[b].Insert(self.rnd.Next(self.unread[b].Count + 1), i)
+                        }
+                        i += 1
+                    }
+                }
+            }
+            all.Add(self.unread[b][0])
+            self.unread[b].RemoveAt(0)
+        }
+        for k in [Pet.Muddle, Pet.Ask, Pet.Aha, Pet.Bulb, self.Coding ? Pet.Restart : Pet.Two] {
+            all.Add(k)
+        }
+        return all
+    }
+
+    func Learn(_ side: Int, _ kind: Int, _ life: Double) {
+        self.Bits.Add(with(Bit()) { o in o.Bubble = true; o.Kind = kind; o.X = Double(side * 52); o.Y = -58.0; o.VX = Double(side); o.VY = -4.5; o.Life = life })
+    }
+
+    func HopTo(_ from: Double, _ to: Double, _ high: Double, _ secs: Double, _ mid: Double) throws {
+        var done: Bool = false
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                var k: Double = t / secs
+                self.Hop = from + (to - from) * k + sin(Double.pi * k) * high
+                if !done && k > mid {
+                    done = true
+                    self.Chair = !self.Chair
+                    self.Poof = 0.0
+                }
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Hop = to
+    }
+
+    func LensTo(_ x: Double, _ y: Double, _ secs: Double, _ hand: Bool) throws {
+        var fx: Double = self.LensX
+        var fy: Double = self.LensY
+        do {
+            var t: Double = 0.0
+            while true {
+                var k: Double = Pet.Smooth(min(1.0, t / secs))
+                self.LensX = fx + (x - fx) * k
+                self.LensY = fy + (y - fy) * k
+                if hand {
+                    self.PawX = 14.0 + self.LensX * 2.0
+                    self.PawY = min(-18.0, -24.0 + self.LensY * 2.0)
+                }
+                if k >= 1.0 {
+                    break
+                }
+                try tick()
+                t += self.dt
+            }
+        }
+    }
+
+    // 在口袋里摸来摸去，掏出单片眼镜。第一次没夹住，滑下来挂在链子上晃，再戴一次
+    func LensUp() throws {
+        self.Pocket = true; self.Paw = true
+        self.PawX = 16.0
+        self.PawY = -18.0
+        self.tEye = 1.0
+        do {
+            var t: Double = 0.0
+            while t < 1.5 {
+                var k: Double = min(1.0, t / 0.15)
+                self.PawX = 16.0 - 7.0 * k + (t > 0.2 ? Double(Int(t / 0.13) % 2 * 2) : 0.0)
+                self.PawY = -20.0 + 2.0 * k - (t > 0.2 ? Double(Int(t / 0.26) % 2 * 2) : 0.0)
+                self.gazeX = t < 0.55 ? 1.0 : t < 1.05 ? -1.0 : 1.0
+                self.gazeY = t < 1.05 ? -1.0 : 1.0   // 咦，放哪儿了
+                try tick()
+                t += self.dt
+            }
+        }
+        self.tEye = 1.2
+        self.hatTip = 4.4   // 找到了
+        self.Lens = 1.0
+        self.LensX = 1.0
+        self.LensY = 9.0
+        try self.LensTo(1.0, 3.0, 0.22, true)
+        self.Pocket = false
+        try self.LensTo(9.0, 2.0, 0.2, true)
+        self.Glint = 0.0
+        self.gazeX = 1.0
+        self.gazeY = 0.0
+        try self.Wait(0.55)
+        self.tEye = 1.0
+        self.gazeX = 0.0
+        try self.LensTo(0.0, 0.0, 0.28, true)
+        self.LensOn = true
+        self.Nod = 2.0
+        try self.Wait(0.12)
+        self.Nod = 0.0
+        self.Paw = false
+        try self.Wait(0.5)
+        self.LensOn = false
+        self.tEye = 1.3   // 掉了
+        var y: Double = 0.0
+        do {
+            var t: Double = 0.0
+            while y < 9.0 {
+                y = 160.0 * t * t
+                self.LensY = min(9.0, y)
+                self.LensX = y / 9.0 * 4.0
+                try tick()
+                t += self.dt
+            }
+        }
+        do {
+            var t: Double = 0.0
+            while t < 1.15 {
+                self.LensX = 4.0 + sin(t * 9.0) * 3.0 * (1.0 - t / 1.3)
+                self.LensY = 9.0 - abs(sin(t * 9.0)) * (1.0 - t / 1.3)
+                if t > 0.2 {
+                    self.tEye = 1.0
+                    self.gazeX = 0.8
+                    self.gazeY = 1.0
+                }
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Paw = true
+        try self.LensTo(0.0, 0.0, 0.3, true)
+        self.LensOn = true
+        self.Nod = 2.0
+        self.gazeY = 0.0; self.gazeX = 0.0   // 使劲按一按
+        try self.Wait(0.12)
+        self.Nod = 0.0
+        try self.Wait(0.12)
+        self.Nod = 2.0
+        try self.Wait(0.12)
+        self.Nod = 0.0
+        self.Paw = false
+        self.Glint = 0.0
+        try self.Wait(0.55)
+    }
+
+    // 坐进扶手椅，戴上单片眼镜，看一分钟左右的书，身边不断冒出学到的东西
+    func Reading() throws {
+        self.readIn = 900.0 + self.rnd.NextDouble() * 900.0
+        try self.Room(36.0)
+        self.tSink = 5.0
+        try self.Wait(0.16)
+        self.Sink = 0.0; self.tSink = 0.0
+        self.Hands(0.8)
+        self.gazeY = 1.0
+        try self.HopTo(0.0, Pet.Seat, 26.0, 0.52, 0.3)
+        self.Happy = true
+        self.gazeY = 0.0   // 垫子很软：陷下去，再慢慢弹回来
+        var v: Double = -118.0
+        var off: Double = 0.0
+        do {
+            var t: Double = 0.0
+            while t < 1.15 {
+                v += (-230.0 * off - 13.0 * v) * self.dt
+                off += v * self.dt
+                self.Hop = Pet.Seat + off
+                self.Dent = max(0.0, -off)
+                if t > 0.12 {
+                    self.Hands(0.35)
+                }
+                if t > 0.4 {
+                    self.Hands(0.0)
+                }
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Hop = Pet.Seat
+        self.Dent = 0.0
+        self.Happy = false
+        try self.Wait(0.2)
+        try self.LensUp()
+        var side: Int = self.rnd.Next(2) * 2 - 1
+        self.Coding = self.Subject < 0 ? self.rnd.Next(2) == 0 : self.Subject == 1
+        var upside: Bool = self.Study > 0.0 || self.rnd.Next(2) == 0
+        self.gazeY = 1.0
+        self.Holding = true
+        self.BookBack = upside
+        do {
+            var t: Double = 0.0
+            while t < 0.3 {
+                self.Book = max(0.01, Pet.Smooth(t / 0.3))
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Book = 1.0
+        if upside {
+            do {
+                var t: Double = 0.0
+                while t < 1.7 {
+                    self.gazeX = -1.0 + 2.0 * min(1.0, fmod(t, 0.8) / 0.7)
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Learn(side, Pet.Ask, 2.0)
+            self.gazeX = Double(side)
+            self.gazeY = -1.0
+            try self.Wait(1.0)
+            self.gazeX = 0.0
+            self.gazeY = 1.0
+            self.tEye = 0.28
+            try self.Wait(0.45)
+            self.tEye = 1.3
+            self.Drops = -side
+            try self.Wait(0.4)
+            do {
+                var t: Double = 0.0
+                while t < 0.34 {
+                    self.Turning = t / 0.34
+                    self.BookBack = self.Turning < 0.5
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Turning = 0.0
+            self.BookBack = false
+            self.tEye = 1.0
+            self.gazeX = 1.0
+            self.gazeY = -1.0   // 没人看见吧
+            try self.Wait(0.45)
+            self.gazeX = -1.0
+            try self.Wait(0.45)
+            self.Drops = 0
+        }
+        try self.Wait(0.3)
+        var gap: Double = self.Study > 0.0 ? self.Study : 4.2 + self.rnd.NextDouble() * 0.7
+        var page: Double = 0.0
+        var line: Double = 0.0
+        var all: Double = 0.0
+        var lesson: [Int] = self.Lesson()
+        for kind in lesson {
+            self.Learn(side, kind, min(3.4, gap - 0.35))
+            if kind == Pet.Muddle {
+                self.PageT = 0.0
+                page = 0.0
+            }
+            if kind == Pet.Bulb {
+                self.Glint = 0.0
+            }
+            var react: Double = kind == Pet.Muddle ? 1.9 : kind == Pet.Two || kind == Pet.Restart ? gap : kind >= Pet.Muddle ? 1.6 : 0.0
+            do {
+                var t: Double = 0.0
+                while t < gap {
+                    line += self.dt
+                    page += self.dt
+                    all += self.dt
+                    self.tEye = 1.0
+                    self.Happy = false
+                    self.Drops = 0
+                    self.ToeUp = 0; self.Toe = 0
+                    self.Nod = 0.0
+                    if t < react {
+                        line = 0.0
+                        if kind == Pet.Muddle {
+                            self.tEye = 0.28
+                            self.gazeX = Double(Int(t / 0.22) % 2 * 2 - 1)
+                            self.gazeY = 1.0
+                            self.Drops = side
+                        } else if kind == Pet.Ask {
+                            self.gazeX = Double(side)
+                            self.gazeY = -1.0
+                        } else if kind == Pet.Aha {
+                            self.tEye = 1.3
+                            self.gazeX = 0.0
+                            self.gazeY = t < 0.3 ? 0.0 : 1.0
+                            self.Nod = t < 0.1 ? 2.0 : 0.0
+                        } else if kind == Pet.Bulb {
+                            self.gazeY = 0.0; self.gazeX = 0.0
+                            self.Happy = t > 0.4
+                            self.tEye = t > 0.4 ? 1.0 : 1.3
+                        } else {
+                            self.gazeY = 0.0; self.gazeX = 0.0
+                            self.Happy = true
+                            self.Nod = t > 0.5 && t < 1.4 && fmod(t, 0.3) < 0.15 ? 2.0 : 0.0
+                        }
+                    } else {
+                        self.gazeX = -1.0 + 2.0 * min(1.0, line / 1.5)
+                        self.gazeY = 1.0   // 一行一行地看
+                        if line > 1.62 {
+                            line = 0.0
+                        }
+                        if (kind == lesson[0] || kind == lesson[1]) && t > 0.5 && t < 1.1 {
+                            self.Nod = fmod(t, 0.3) < 0.15 ? 2.0 : 0.0   // 这个我会
+                        }
+                        if fmod(all, 9.0) > 7.0 {
+                            self.Toe = Int(all / 0.5) % 2 * 2 - 1
+                            self.ToeUp = 1
+                        }
+                        if self.PageT < 0.0 && page > 4.0 {
+                            page = -self.rnd.NextDouble() * 2.0
+                            self.PageT = 0.0
+                            line = 0.0
+                        }
+                    }
+                    if self.PageT >= 0.0 {
+                        self.PageT += self.dt / 0.42
+                    }
+                    if self.PageT >= 1.0 {
+                        self.PageT = -1.0
+                    }
+                    try tick()
+                    t += self.dt
+                }
+            }
+        }
+        self.Nod = 0.0
+        self.PageT = -1.0
+        self.ToeUp = 0; self.Toe = 0
+        self.Happy = false
+        self.tEye = 1.0
+        self.Drops = 0
+        try self.Wait(0.2)
+        do {
+            var t: Double = 0.0
+            while t < 0.22 {
+                self.Book = 1.0 - Pet.Smooth(t / 0.22)
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Book = 0.0
+        self.Holding = false
+        self.gazeY = 0.0; self.gazeX = 0.0
+        self.tEye = 1.1
+        self.Glint = 0.0
+        try self.Wait(0.8)
+        self.Happy = true
+        do {
+            var i: Int = 0
+            while i < 4 {
+                self.Nod = i % 2 == 0 ? 2.0 : 0.0
+                try self.Wait(0.16)
+                i += 1
+            }
+        }
+        try self.Wait(0.5)
+        self.Happy = false
+        self.tEye = 1.0
+        self.Paw = true
+        self.LensOn = false   // 眼镜塞回口袋
+        try self.LensTo(1.0, 3.0, 0.25, true)
+        self.Pocket = true
+        self.gazeY = 1.0
+        try self.LensTo(1.0, 9.0, 0.18, true)
+        self.Lens = 0.0
+        try self.Wait(0.15)
+        self.Pocket = false; self.Paw = false
+        self.hatTip = 0.0
+        self.gazeY = 0.0
+        self.Hands(0.0)
+        try self.Wait(0.25)
+        do {
+            var t: Double = 0.0
+            while t < 0.16 {
+                self.Dent = 4.0 * sin(Double.pi * t / 0.16)
+                self.Hop = Pet.Seat - self.Dent
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Dent = 0.0
+        self.Hop = Pet.Seat
+        self.Hands(0.8)
+        try self.HopTo(Pet.Seat, 0.0, 22.0, 0.46, 0.4)
+        self.Hands(0.0)
+        self.Sink = 5.0
+        self.Puff()
+        try self.Wait(0.6)
+    }
+    // ---------- 烤棉花糖 ----------
+    var Burn: Int = -1   // 0 一定烤好，1 一定烤焦，-1 看运气
+
+    // 火星和烟，不管在演哪一段都照样冒
+    func Embers() {
+        self.FireT += self.dt
+        self.emberIn -= self.dt
+        self.readIn -= self.dt
+        if self.Poof >= 0.0 {
+            self.Poof += self.dt
+        }
+        if self.Poof > 0.5 {
+            self.Poof = -1.0
+        }
+        if self.Glint >= 0.0 {
+            self.Glint += self.dt
+        }
+        if self.Glint > 0.5 {
+            self.Glint = -1.0
+        }
+        if self.Fire > 0.7 && self.emberIn < 0.0 {
+            self.emberIn = 0.35 + self.rnd.NextDouble() * 0.5
+            self.Bits.Add(with(Bit()) { o in o.Ember = true; o.X = Double(self.BedSide) * Pet.FireX + (self.rnd.NextDouble() - 0.5) * 12.0; o.Y = -24.0; o.VX = (self.rnd.NextDouble() - 0.5) * 12.0; o.VY = -26.0 - self.rnd.NextDouble() * 14.0; o.Life = 0.7 + self.rnd.NextDouble() * 0.4 })
+        }
+        if self.Out >= 0.0 {
+            self.Out += self.dt
+        }
+        if self.Broke >= 0.0 {
+            self.Broke += self.dt
+        }
+        if self.Broke > 2.0 {
+            self.Broke = -1.0
+        }
+    }
+
+    func Smoke(_ x: Double, _ y: Double, _ kind: Int) {
+        self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Kind = kind; o.X = x; o.Y = y; o.VX = (self.rnd.NextDouble() - 0.5) * 10.0; o.VY = -22.0 - self.rnd.NextDouble() * 8.0; o.Life = 1.0 + self.rnd.NextDouble() * 0.4 })
+    }
+
+    func Blow(_ s: Int, _ y: Double, _ up: Double = 0.0) {
+        do {
+            var i: Int = 0
+            while i < 3 {
+                self.Bits.Add(with(Bit()) { o in o.Dust = true; o.X = Double(s * (18 + i * 3)); o.Y = y + Double((i - 1) * 4); o.VX = Double(s * (52 + i * 14)); o.VY = Double((i - 1) * 7) - up; o.Life = 0.3 })
+                i += 1
+            }
+        }
+    }
+
+    func Tip(_ x: Double, _ y: Double, _ secs: Double) throws {
+        var fx: Double = self.TipX
+        var fy: Double = self.TipY
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                var k: Double = Pet.Smooth(t / secs)
+                self.TipX = fx + (x - fx) * k
+                self.TipY = fy + (y - fy) * k
+                try tick()
+                t += self.dt
+            }
+        }
+        self.TipX = x
+        self.TipY = y
+    }
+
+    // 东西掉进火里，溅起一圈火星
+    func Burst(_ s: Int, _ n: Int) {
+        do {
+            var i: Int = 0
+            while i < n {
+                var d: Double = Double(i) - (Double(n - 1)) / 2.0
+                self.Bits.Add(with(Bit()) { o in o.Ember = true; o.X = Double(s) * Pet.FireX + d * 4.0; o.Y = -22.0; o.VX = d * 14.0; o.VY = -46.0 - self.rnd.NextDouble() * 24.0; o.G = 60.0; o.Life = 0.55 + self.rnd.NextDouble() * 0.3 })
+                i += 1
+            }
+        }
+    }
+
+    // 从树枝上拿下来：收到手边，树枝往外一抽，顺手甩进火里，棉花糖留在手上
+    func OffStick(_ s: Int) throws {
+        self.Raise(0.1)
+        self.gazeY = 0.5
+        try self.Tip(32.0, -18.0, 0.3)
+        self.AtMouth = true
+        self.Stick = 0.0
+        self.Twig = 22.0
+        self.TwigTurn = 8.0
+        self.TwigY = -18.0
+        do {
+            var t: Double = 0.0
+            while t < 0.26 {
+                var k: Double = t / 0.26
+                self.TwigX = 20.0 + 14.0 * k * k
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Raise(0.3)
+        self.gazeY = 0.0
+        do {
+            var t: Double = 0.0
+            while t < 0.36 {
+                var k: Double = t / 0.36
+                if k > 0.4 {
+                    self.Raise(0.1)
+                }
+                self.TipY = -18.0 - sin(Double.pi * min(1.0, k * 1.6)) * 4.0
+                self.TwigX = 34.0 + (Pet.FireX - 44.0) * k
+                self.TwigY = -18.0 - sin(Double.pi * k) * 20.0 + 6.0 * k
+                self.TwigTurn = 8.0 - 60.0 * k
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Twig = 0.0
+        self.TipY = -18.0
+        self.Burst(s, 5)
+        try self.Wait(0.35)
+    }
+
+    // 送到嘴边咬一口，放下来嚼
+    func Bite(_ chews: Int) throws {
+        try self.Tip(18.0, -15.0, 0.2)
+        self.Bites -= 1
+        self.Nod = 2.0
+        try self.Wait(0.1)
+        self.Nod = 0.0
+        if self.Bites == 0 {
+            return
+        }
+        try self.Tip(self.Bites == 2 ? 30.0 : 26.0, -18.0, 0.24)
+        try self.Wait(0.06)
+        try self.Chew(chews)
+    }
+
+    func Love(_ side: Int) {
+        self.Bits.Add(with(Bit()) { o in o.X = Double(side * 17); o.Y = self.Hat < 0 ? -34.0 : -52.0; o.VX = Double(side * 4); o.VY = -14.0; o.Life = 1.4 })
+    }
+
+    func Chew(_ n: Int) throws {
+        do {
+            var i: Int = 0
+            while i < n {
+                self.Nod = i % 2 == 0 ? 2.0 : 0.0
+                try self.Wait(0.13)
+                i += 1
+            }
+        }
+        self.Nod = 0.0
+    }
+
+    // 点一堆火，坐下来烤一串棉花糖。盯着烤就是金黄的，一走神就着了
+    func Roasting() throws {
+        self.roastIn = 700.0 + self.rnd.NextDouble() * 600.0
+        try self.Room(Pet.FireX + 34.0)
+        var s: Int = self.BedSide
+        var other: Double = self.X - Double(s) * Pet.FireX   // 别把火生在雪人脚下
+        if self.Scene != nil && abs(self.X + Double(s) * Pet.FireX - self.Scene.X - SnowScene.ManX) < 50.0 && other - 34.0 > self.BedL && other + 34.0 < self.BedR {
+            self.BedSide = -s; s = self.BedSide
+        }
+        var burn: Bool = self.Burn < 0 ? self.rnd.Next(100) < 35 : self.Burn == 1
+        self.gazeX = Double(s); self.tTurn = self.gazeX
+        self.gazeY = 1.0
+        self.Raise(0.7)
+        try self.Wait(0.2)
+        self.Raise(0.2)
+        do {
+            var t: Double = 0.0
+            while t < 0.3 {
+                self.Logs = max(0.01, t / 0.3)
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Logs = 1.0
+        for d in [-1, 1] {
+            self.Bits.Add(with(Bit()) { o in o.Dust = true; o.X = Double(s) * Pet.FireX + Double(d * 16); o.Y = -2.0; o.VX = Double(d * 26); o.VY = -14.0; o.Life = 0.3 })
+        }
+        try self.Wait(0.3)
+        self.tSink = 5.0
+        self.Raise(0.0)   // 坐下，吹两口气，火苗就起来了
+        try self.Wait(0.25)
+        do {
+            var i: Int = 0
+            while i < 2 {
+                self.tEye = 0.28
+                self.Nod = 2.0
+                self.Blow(s, -14.0)
+                try self.Wait(0.2)
+                self.Nod = 0.0
+                self.tEye = 1.0
+                var from: Double = self.Fire
+                var to: Double = i == 0 ? 0.3 : 1.0
+                do {
+                    var t: Double = 0.0
+                    while t < 0.35 {
+                        self.Fire = from + (to - from) * t / 0.35
+                        try tick()
+                        t += self.dt
+                    }
+                }
+                self.Fire = to
+                i += 1
+            }
+        }
+        try self.Wait(0.25)
+        self.Bites = 3
+        self.Roast = 0.0
+        self.Stick = 1.0
+        self.TipX = 24.0
+        self.TipY = -22.0
+        self.Raise(0.25)   // 拿出来，伸到火上
+        try self.Tip(Pet.FireX - 2.0, -34.0, 0.4)
+        self.gazeY = 0.0
+        if !burn {
+            do {
+                var t: Double = 0.0
+                while t < 5.6 {
+                    self.Roast = min(2.35, t * 0.42)
+                    var turn: Bool = t > 2.7 && t < 2.98   // 烤一会儿翻个面
+                    if t > 2.84 {
+                        self.Flip = true
+                    }
+                    self.TipY = turn ? -38.0 : Double(-34 + (fmod(t, 1.6) < 0.8 ? 0 : 2))
+                    self.Raise(turn ? 0.45 : 0.25)
+                    self.hatTip = 0.0
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.tEye = 1.1   // 好了
+            try self.Tip(38.0, -30.0, 0.3)
+            self.gazeY = 0.5
+            do {
+                var i: Int = 0
+                while i < 2 {
+                    self.tEye = 0.28
+                    self.Nod = 2.0
+                    self.Blow(s, -20.0, 26.0)
+                    try self.Wait(0.22)
+                    self.Nod = 0.0
+                    self.tEye = 1.0
+                    try self.Wait(0.24)
+                    i += 1
+                }
+            }
+            try self.OffStick(s)
+            self.Happy = true
+            self.gazeY = 0.0; self.gazeX = 0.0
+            self.tTurn = Double(s) * 0.5
+            try self.Bite(4)
+            try self.Bite(4)
+            try self.Bite(0)
+            self.AtMouth = false
+            self.Raise(0.0)
+            self.tTurn = 0.0
+            try self.Chew(6)
+            self.tSink = 6.0   // 咽下去，回味一会儿，才开心得冒爱心
+            try self.Wait(0.7)
+            self.tSink = 2.0
+            self.Hands(0.35)
+            self.Love(-1)
+            try self.Wait(0.4)
+            self.Love(1)
+            self.tSink = 0.0
+            self.Hands(0.7)
+            try self.Wait(0.3)
+            do {
+                var t: Double = 0.0
+                while t < 0.95 {
+                    self.Cheer(t, true)
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Hop = 0.0
+            self.Hands(0.3)
+            self.tSink = 2.0
+            try self.Wait(0.25)
+            self.Hands(0.0)
+            self.tSink = 4.0
+            try self.Wait(0.45)
+            self.Happy = false
+        } else {
+            do {
+                var t: Double = 0.0
+                while t < 1.9 {
+                    self.Roast = t * 0.5
+                    self.TipY = Double(-34 + (fmod(t, 1.6) < 0.8 ? 0 : 2))
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.gazeX = -Double(s); self.tTurn = self.gazeX
+            self.gazeY = -1.0
+            self.hatTip = 2.6   // 走神了，望着别处吹口哨
+            var blown: Int = 0
+            var smoke: Double = 0.0
+            self.TipY = -32.0
+            do {
+                var t: Double = 0.0
+                while t < 3.0 {
+                    self.Roast = min(4.7, 0.95 + t * 1.5)
+                    if t >= 0.3 + Double(blown) * 0.62 && blown < 4 {
+                        self.Bits.Add(with(Bit()) { o in o.Note = true; o.Kind = blown % 2; o.X = Double(-s * (self.Phones > 0.0 ? 34 : 29)); o.Y = -28.0; o.VX = Double(-s * 5); o.VY = -13.0; o.Life = 1.3 })
+                        blown += 1
+                    }
+                    if t > 1.9 {
+                        self.Ablaze = true
+                    }
+                    smoke -= self.dt
+                    if t > 1.3 && smoke < 0.0 {
+                        smoke = 0.22
+                        self.Smoke(Double(s) * self.TipX, self.TipY - (self.Ablaze ? 18.0 : 8.0), t > 2.2 ? 0 : 1)
+                    }
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.hatTip = 0.0
+            self.gazeX = Double(s); self.tTurn = self.gazeX
+            self.gazeY = 0.0
+            self.tEye = 1.3
+            self.tSink = 0.0
+            self.Drops = -s
+            self.Raise(0.6)   // 糟了
+            try self.Tip(42.0, -40.0, 0.16)
+            try self.Wait(0.3)
+            do {
+                var i: Int = 0
+                while i < 3 {
+                    self.tEye = 0.28
+                    self.Nod = 2.0
+                    self.Blow(s, -26.0, 34.0)
+                    try self.Wait(0.14)
+                    self.Nod = 0.0
+                    self.tEye = 1.2
+                    if i == 2 {
+                        self.Ablaze = false
+                        do {
+                            var n: Int = 0
+                            while n < 3 {
+                                self.Smoke(Double(s) * self.TipX + Double((n - 1) * 5), self.TipY - 8.0 - Double(n * 3), n % 2)
+                                n += 1
+                            }
+                        }
+                    }
+                    try self.Wait(0.16)
+                    i += 1
+                }
+            }
+            self.Drops = 0
+            self.tEye = 1.0
+            self.tSink = 5.0
+            self.Raise(0.1)
+            try self.Tip(32.0, -24.0, 0.35)
+            self.gazeY = 0.5
+            smoke = 0.2
+            self.tEye = 1.1
+            do {
+                var t: Double = 0.0
+                while t < 0.8 {
+                    smoke -= self.dt
+                    if smoke < 0.0 {
+                        smoke = 0.45
+                        self.Smoke(Double(s) * self.TipX, self.TipY - 8.0, 1)
+                    }
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Broke = 0.0
+            self.gazeX = 0.0; self.tTurn = 0.0
+            self.gazeY = -1.0   // 心碎了
+            try self.Wait(0.72)
+            self.gazeY = 1.0
+            self.tEye = 0.28
+            self.tSink = 6.0
+            self.Nod = 2.0
+            try self.Wait(1.15)
+            self.Nod = 0.0
+            self.tEye = 1.0
+            self.tSink = 3.0
+            self.gazeX = Double(s); self.tTurn = self.gazeX
+            self.gazeY = 0.0
+            try self.Wait(0.2)
+            self.Raise(0.9)   // 举起来，连树枝一起丢进火里
+            try self.Tip(26.0, -44.0, 0.22)
+            try self.Wait(0.1)
+            self.Stick = 0.0
+            self.Twig = 14.0
+            self.Raise(0.1)
+            self.tSink = 5.0
+            do {
+                var t: Double = 0.0
+                while t < 0.42 {
+                    var k: Double = t / 0.42
+                    self.TwigTurn = 60.0 - 130.0 * k
+                    self.TwigX = 18.0 + (Pet.FireX - 22.0) * k
+                    self.TwigY = -32.0 - sin(Double.pi * k) * 18.0 + 10.0 * k
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Twig = 0.0
+            self.Bites = 0
+            self.Burst(s, 7)
+            do {
+                var i: Int = 0
+                while i < 3 {
+                    self.Smoke(Double(s) * Pet.FireX + Double((i - 1) * 6), Double(-30 - i * 4), i % 2)
+                    i += 1
+                }
+            }
+            try self.Wait(0.7)
+            self.tEye = 0.28
+            self.Nod = 2.0   // 叹口气
+            try self.Wait(0.55)
+            self.Nod = 0.0
+            self.tEye = 1.0
+            try self.Wait(0.25)
+        }
+        self.gazeX = Double(s); self.tTurn = self.gazeX
+        self.gazeY = 1.0
+        self.Raise(0.3)
+        self.tSink = 4.0   // 吹灭，收走
+        try self.Wait(0.2)
+        self.tEye = 0.28
+        self.Nod = 2.0
+        self.Blow(s, -14.0)
+        do {
+            var t: Double = 0.0
+            while t < 0.3 {
+                self.Fire = 1.0 - t / 0.3
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Fire = 0.0
+        self.Nod = 0.0
+        self.tEye = 1.0
+        self.Smoke(Double(s) * Pet.FireX, -10.0, 1)
+        self.Smoke(Double(s) * Pet.FireX + 4.0, -14.0, 1)
+        try self.Wait(0.5)
+        self.Raise(0.7)
+        self.Out = 0.0
+        try self.Wait(0.09)
+        self.Logs = 0.0
+        try self.Wait(0.4)
+        self.Out = -1.0
+        self.Raise(0.0)
+        self.tSink = 0.0
+        self.gazeY = 0.0; self.gazeX = 0.0
+        self.tTurn = 0.0
+        try self.Wait(0.4)
+    }
 
     // ---------- 钓鱼 ----------
     // 甩竿，等鱼上钩，拉上来举给你看，再收起来
@@ -2943,51 +3898,96 @@ class Pet: Obj {
         try self.Crash(dir)
     }
 
-    // 撞墙：弹回来，脚下一滑仰面摔倒，躺着冒星星，爬起来晕头转向，最后甩甩脑袋
+    // 撞墙：脸贴上去，弹回来，仰面摔倒，颠一下再滑一段，躺着冒星星，爬起来晕头转向，最后甩甩脑袋
     func Crash(_ dir: Int) throws {
         var wall: Bool = self.bonk != 0
         self.skating = false
         self.bonk = 0
         self.tPush = 0.0
-        self.tSink = 0.0
-        self.Dizzy = true
-        self.DizzyT = 0.0   // 从撞上那一刻起一直是晕眼
         self.tTurn = 0.0
-        self.tEye = 1.0
         self.tArmR = 1.0; self.tArmL = 1.0
         if wall {
             self.VX = 0.0
+            self.Strain = true
             self.tLean = Double(dir)
-            self.tTilt = Double(dir * 3)   // 先贴在墙上顿一下
-            self.Chips(8, -dir, Double(dir * 20), -18.0)
+            self.tSink = 3.0
+            self.pomPull = Double(dir * 9)
+            self.Bam = 0.0
+            self.BamX = self.X + Double(dir * 20)
+            self.BamY = self.Y - 30.0
+            self.Chips(6, -dir, Double(dir * 20), -18.0)
+            do {
+                var i: Int = 0
+                while i < 16 {
+                    self.Bits.Add(with(Bit()) { o in o.Dust = true; o.Stay = true; o.White = i % 3 != 0; o.X = Double(dir) * (23.0 - self.rnd.NextDouble() * 5.0); o.Y = -20.0 - self.rnd.NextDouble() * 50.0; o.VX = -Double(dir) * (15.0 + self.rnd.NextDouble() * 75.0); o.VY = -50.0 + self.rnd.NextDouble() * 50.0; o.G = 230.0; o.Life = 0.9 })
+                    i += 1
+                }
+            }
+            var from: Double = self.Tilt
             do {
                 var t: Double = 0.0
-                while t < 0.16 {
-                    self.DizzyT += self.dt
+                while t < 0.1 {
+                    self.tTilt = from + (Double(dir * 3) - from) * min(1.0, t / 0.05); self.Tilt = self.tTilt
                     try tick()
                     t += self.dt
                 }
             }
+            self.Strain = false
         }
+        self.Dizzy = true
+        self.DizzyT = 0.0
+        self.tEye = 1.0
         self.tLean = 0.0
         self.tTilt = 0.0
+        self.tSink = 0.0
+        self.pomPull = Double(-dir * 6)
+        self.Skates = false
+        self.Loosed = true   // 雪橇从脚下弹出去，在原地打着转
+        self.SledX = self.X
+        self.SledY = self.Y
+        self.SledA = 0.0
+        self.sledHops = 0
+        self.sledFloor = self.Ground
+        var drop: Double = max(0.0, self.Ground - self.Y)
+        var fly: Double = (235.0 + sqrt(Double(235 * 235) + 1520.0 * drop)) / 760.0
+        self.sledVX = drop > 30.0 ? (wall ? Double(-dir * 150) : Double(dir * 75)) : wall ? Double(-dir * 14) : Double(dir * 60)   // 从高处掉下去的话跟人一起飞，免得离太远
+        self.sledVY = -235.0
+        self.sledSpin = Double(-dir * 360) * max(1.0, round2(fly * 1.6)) / fly   // 落地时正好转完整圈
+        self.Y -= 4.0   // 刚才站在雪橇上，本来就高两格
         self.On = nil
         self.thrown = true; self.air = true
         self.apex = self.Y
         self.spun = 0.0; self.spinV = 0.0; self.spinA = 0.0; self.lastFall = 0.0; self.bounce = 0.0
-        self.VX = wall ? Double(-dir * 150) : Double(dir * 90)
-        self.VY = -190.0
-        self.Skates = false   // 雪橇从脚下飞出去，打着转
-        self.Bits.Add(with(Bit()) { o in o.Sled = true; o.Y = -4.0; o.VX = Double(dir * 75); o.VY = -210.0; o.G = 520.0; o.Life = 0.75 })
+        self.VX = wall ? Double(-dir * 175) : Double(dir * 90)
+        self.VY = -200.0
         self.BedSide = -dir
         self.tLie = 1.0
-        self.lieRate = 3.0
+        self.lieRate = 2.3
+        repeat {
+            self.DizzyT += self.dt
+            try tick()
+        } while self.Airborne
+        if self.Lie > 0.5 {
+            self.Lie = 1.0
+            self.Puff()
+            self.thrown = true
+            self.VX = Double(-dir * (wall ? 95 : -60))
+            self.VY = -80.0
+            repeat {
+                self.DizzyT += self.dt
+                try tick()
+            } while self.Airborne
+        }
+        if self.VX == 0.0 {
+            self.VX = Double(-dir * (wall ? 60 : -40))
+        }
         repeat {
             self.DizzyT += self.dt
             try tick()
         } while self.Airborne || self.Sliding || self.Lie < 1.0
         self.Stars = true
         self.tArmR = 0.0; self.tArmL = 0.0
+        self.pomPull = 0.0
         do {
             var t: Double = 0.0
             while t < 1.7 {
@@ -2998,6 +3998,10 @@ class Pet: Obj {
         }
         self.tLie = 0.0
         self.lieRate = 2.4
+        if self.Loosed {
+            self.Loosed = false
+            self.SledPuff = 0.0
+        }
         while self.Lie > 0.0 {
             self.DizzyT += self.dt
             try tick()
@@ -3006,6 +4010,53 @@ class Pet: Obj {
         try self.Shake()
         self.tEye = 1.0
         try self.Wait(0.4)
+    }
+
+    func FlySled() {
+        if self.Bam >= 0.0 {
+            self.Bam += self.dt
+        }
+        if self.Bam > 0.3 {
+            self.Bam = -1.0
+        }
+        if self.SledPuff >= 0.0 {
+            self.SledPuff += self.dt
+        }
+        if self.SledPuff > 0.5 {
+            self.SledPuff = -1.0
+        }
+        if self.Loosed && abs(self.SledX - self.X) > 112.0 {
+            self.Loosed = false
+            self.SledPuff = 0.0
+        }
+        if !self.Loosed || self.sledHops > 2 {
+            return
+        }
+        self.sledVY += 760.0 * self.dt
+        self.SledX += self.sledVX * self.dt
+        self.SledY += self.sledVY * self.dt
+        self.SledA += self.sledSpin * self.dt
+        if self.sledVY < 0.0 || self.SledY < self.sledFloor {
+            return
+        }
+        self.SledY = self.sledFloor
+        self.sledHops += 1   // 落地：转到最近的一面，再弹一下
+        self.SledA = 0.0
+        if self.sledHops == 1 {
+            self.sledVY = -85.0
+            self.sledVX *= 0.6
+            self.sledSpin = 0.0
+        } else if self.sledHops == 2 {
+            self.sledVY = -36.0
+            self.sledVX *= 0.5
+        }
+        do {
+            var i: Int = 0
+            while i < 4 - self.sledHops {
+                self.Bits.Add(with(Bit()) { o in o.Dust = true; o.White = i % 2 == 0; o.X = self.SledX - self.X + Double((i - 1) * 16); o.Y = -2.0; o.VX = Double((i - 1) * 40); o.VY = -20.0 - self.rnd.NextDouble() * 20.0; o.G = 190.0; o.Life = 0.4 })
+                i += 1
+            }
+        }
     }
 
     // 雪橇尾巴后面扬起的雪粒
@@ -3032,7 +4083,7 @@ class Pet: Obj {
 
     // 忙着别的事（睡觉、堆雪人、滑雪橇、拿着时间、晕着、正戴耳机……）就先不理会
     var Pettable: Bool {
-        return self.greeted && !self.Dragging && !self.Airborne && !self.Hanging && !self.Building && !self.InBed && self.Lap == 0.0 && self.Rod == 0.0 && self.VX == 0.0 && !self.Skates && !self.skating && !self.HasCard && !self.Strain && !self.Dizzy && !self.Shaking && self.Angle == 0 && self.HatDown < 1.0 && self.WipeSide == 0 && self.Drops == 0 && !(self.Phones > 0.0 && self.Phones < 1.0)
+        return self.greeted && !self.Dragging && !self.Airborne && !self.Hanging && !self.Building && !self.InBed && !self.Chair && self.Logs == 0.0 && self.Lap == 0.0 && self.Rod == 0.0 && self.VX == 0.0 && !self.Skates && !self.skating && !self.HasCard && !self.Strain && !self.Dizzy && !self.Shaking && self.Angle == 0 && self.HatDown < 1.0 && self.WipeSide == 0 && self.Drops == 0 && !(self.Phones > 0.0 && self.Phones < 1.0)
     }
 
     // 手有没有在头上来回蹭：每次掉头算一下，隔太久就重新数
@@ -3552,15 +4603,15 @@ class Pet: Obj {
                 }
                 var n: Int = Int(floor(self.Beat))
                 amp += ((stop >= 0.0 ? 0.0 : 0.55 + 0.6 * self.Loud) - amp) * min(1.0, self.dt * (stop >= 0.0 ? 9.0 : 2.0))
-                self.tSink = amp * 3.6 * Pet.Dip(self.Beat); self.Sink = self.tSink   // 身子先沉，头慢半拍跟上，耳机再慢半拍弹一下
-                self.Nod = amp * 3.2 * Pet.Dip(self.Beat - 0.13)
-                self.Bounce = amp * 2.4 * (Pet.Dip(self.Beat - 0.27) - Pet.Dip(self.Beat - 0.13))
-                var sway: Double = cos(Double.pi * (self.Beat - 0.06))   // 左右摇是一整条弧线，两拍一个来回
+                self.tSink = amp * 3.6 * Pet.Dip(self.Beat + 0.03); self.Sink = self.tSink   // 身子和头正好在重音上沉到底，耳机慢一点弹一下。画出来要一点时间，所以稍微提前
+                self.Nod = amp * 3.2 * Pet.Dip(self.Beat - 0.01)
+                self.Bounce = amp * 2.4 * (Pet.Dip(self.Beat - 0.14) - Pet.Dip(self.Beat - 0.01))
+                var sway: Double = cos(Double.pi * (self.Beat + 0.02))   // 左右摇是一整条弧线，两拍一个来回
                 self.tTilt = amp * 2.1 * sway; self.Tilt = self.tTilt
-                self.pomPull = -4.5 * amp * cos(Double.pi * (self.Beat - 0.3))
+                self.pomPull = -4.5 * amp * cos(Double.pi * (self.Beat - 0.2))
                 self.tTurn = sway * 0.5
-                self.tArmL = max(0.0, amp * 0.62 * cos(Double.pi * (self.Beat - 0.2)))
-                self.tArmR = max(0.0, -amp * 0.62 * cos(Double.pi * (self.Beat - 0.2)))
+                self.tArmL = max(0.0, amp * 0.62 * cos(Double.pi * (self.Beat - 0.05)))
+                self.tArmR = max(0.0, -amp * 0.62 * cos(Double.pi * (self.Beat - 0.05)))
                 self.tEye = n / 8 % 2 == 1 ? 0.15 : 1.0   // 听入迷了，眯一会儿眼
                 if self.Loud > 0.75 && stop < 0.0 && n >= hopped && n % 8 == 0 {
                     hopped = n + 16

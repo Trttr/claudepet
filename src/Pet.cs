@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-class Bit { public bool Bubble, Ember, Smoke, Ribbon, Sled, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
+class Bit { public bool Stay, Bubble, Ember, Smoke, Ribbon, White, Sweat, Note; public int Kind; public double G; public bool Z, Dust; public double X, Y, VX, VY, Age, Life; }
 
 // 果冻：被压一下就扁，弹回来会过头，抖几下才停。S > 0 是压扁，< 0 是拉长
 class Jelly
@@ -138,7 +138,7 @@ class Pet
     public int BedSide = -1;
     public bool InBed { get { return Lie > 0 || Cover > 0 || Bed > 0 || Lamp > 0 || Rise > 0; } }
     static bool Part(double v, double full) { return v > 0 && v < full; }
-    public bool Tucking { get { return Part(Lie, 1) || Part(Cover, 1) || Part(Bed, 1) || Part(Lamp, 1) || Rise > 0 && Rise != Mattress || InBed && (Soft.Moving || BedSoft.Moving || LampSoft.Moving) || sliding || reeling || Strain || Tap > 0 || WipeSide != 0; } }
+    public bool Tucking { get { return Part(Lie, 1) || Part(Cover, 1) || Part(Bed, 1) || Part(Lamp, 1) || Rise > 0 && Rise != Mattress || InBed && (Soft.Moving || BedSoft.Moving || LampSoft.Moving) || sliding || reeling || Bam >= 0 || Loosed && sledHops < 3 || SledPuff >= 0 || Strain || Tap > 0 || WipeSide != 0; } }
     double tLie, tCover, tBed, tLamp, tRise;
     public const double BedHead = 72, BedFoot = 40; // 床（连台灯）从床中心往头、往脚各伸出多远
     const double BedAway = 66;                      // 床摆在旁边多远
@@ -198,6 +198,14 @@ class Pet
 
     // 滑雪橇：Skates 踩着雪橇，Push 发力的幅度，bonk 撞上了哪边的墙
     public bool Skates;
+    // 撞飞的雪橇：在屏幕上的位置、转了多少度。落地弹两下，躺在那儿，等它爬起来再收走
+    public bool Loosed;
+    public double Bam = -1, BamX, BamY;             // 撞墙那一下的星芒过了多久，在哪
+    public double SledX, SledY, SledA, SledPuff = -1;
+    double sledVX, sledVY, sledSpin, sledFloor;
+    int sledHops;
+    double wasX, wasY;
+    public double SledTop { get { return Math.Min(SledY, sledFloor - 27 * Math.Abs(Math.Sin(SledA * Math.PI / 180))); } }      // 斜着的时候抬高一点，两头不插进地里
     public double Push;
     public int SledDir { get { return -BedSide; } }  // 雪橇头朝哪边（撞翻时脑袋正好朝反方向倒）
     bool skating;
@@ -301,7 +309,7 @@ class Pet
         tArmL = tArmR = 0; tEye = 1; tSink = 0; tLean = 0; tTilt = 0; Shaking = Dizzy = Stars = false; gazeX = gazeY = 0;
         tLie = tCover = tBed = tLamp = tRise = 0;
         Grooving = false; Nod = Bounce = 0; Phones = wearing ? 1 : 0;
-        skating = Skates = false; tPush = pomPull = 0;
+        skating = Skates = Loosed = false; SledPuff = Bam = -1; tPush = pomPull = 0;
         HasCard = CardSunk = Knocking = sliding = Strain = false; Tap = tTap = 0;
         WipeSide = 0; Drops = 0;
         Fond = Happy = false; hatTip = 0;
@@ -381,6 +389,9 @@ class Pet
             }
         }
         Embers();
+        FlySled();
+        foreach (var b in Bits) if (b.Stay) { b.X -= X - wasX; b.Y -= Y - wasY; }       // 留在原地的，不跟着它走
+        wasX = X; wasY = Y;
         foreach (var b in Bits) { b.Age += dt; b.VY += b.G * dt; if (b.Ribbon) { b.VY = Math.Min(b.VY, 26 + b.Kind * 3); b.VX *= 1 - Math.Min(1, 2.2 * dt); } b.X += b.VX * dt; b.Y += b.VY * dt; }
         Bits.RemoveAll(b => b.Age > b.Life || (b.Dust || b.Ribbon) && b.G > 0 && b.VY > 0 && b.Y > -1);      // 雪粒落地就没了
 
@@ -1455,13 +1466,13 @@ class Pet
     List<int> Lesson()
     {
         var all = new List<int> { Coding ? Bug : OneOne };
-        var bag = unread[Coding ? 1 : 0];
+        int b = Coding ? 1 : 0;
         while (all.Count < 7)
         {
-            if (bag.Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) bag.Insert(rnd.Next(bag.Count + 1), i);
-            all.Add(bag[0]); bag.RemoveAt(0);
+            if (unread[b].Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) unread[b].Insert(rnd.Next(unread[b].Count + 1), i);
+            all.Add(unread[b][0]); unread[b].RemoveAt(0);
         }
-        all.AddRange(new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two });
+        foreach (int k in new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two }) all.Add(k);
         return all;
     }
     void Learn(int side, int kind, double life) { Bits.Add(new Bit { Bubble = true, Kind = kind, X = side * 52, Y = -58, VX = side, VY = -4.5, Life = life }); }
@@ -1614,7 +1625,8 @@ class Pet
                     if (all % 9 > 7) { Toe = (int)(all / .5) % 2 * 2 - 1; ToeUp = 1; }    // 悬着的脚偶尔晃一晃
                     if (PageT < 0 && page > 4) { page = -rnd.NextDouble() * 2; PageT = 0; line = 0; }
                 }
-                if (PageT >= 0 && (PageT += dt / .42) >= 1) PageT = -1;
+                if (PageT >= 0) PageT += dt / .42;
+                if (PageT >= 1) PageT = -1;
                 yield return 0;
             }
         }
@@ -1649,15 +1661,18 @@ class Pet
     void Embers()
     {
         FireT += dt; emberIn -= dt; readIn -= dt;
-        if (Poof >= 0 && (Poof += dt) > .5) Poof = -1;
-        if (Glint >= 0 && (Glint += dt) > .5) Glint = -1;
+        if (Poof >= 0) Poof += dt;
+        if (Poof > .5) Poof = -1;
+        if (Glint >= 0) Glint += dt;
+        if (Glint > .5) Glint = -1;
         if (Fire > .7 && emberIn < 0)
         {
             emberIn = .35 + rnd.NextDouble() * .5;
             Bits.Add(new Bit { Ember = true, X = BedSide * FireX + (rnd.NextDouble() - .5) * 12, Y = -24, VX = (rnd.NextDouble() - .5) * 12, VY = -26 - rnd.NextDouble() * 14, Life = .7 + rnd.NextDouble() * .4 });
         }
         if (Out >= 0) Out += dt;
-        if (Broke >= 0 && (Broke += dt) > 2) Broke = -1;
+        if (Broke >= 0) Broke += dt;
+        if (Broke > 2) Broke = -1;
     }
 
     void Smoke(double x, double y, int kind) { Bits.Add(new Bit { Smoke = true, Kind = kind, X = x, Y = y, VX = (rnd.NextDouble() - .5) * 10, VY = -22 - rnd.NextDouble() * 8, Life = 1 + rnd.NextDouble() * .4 }); }
@@ -1805,7 +1820,11 @@ class Pet
             for (double t = 0; t < 3; t += dt)
             {
                 Roast = Math.Min(4.7, .95 + t * 1.5);
-                if (t >= .3 + blown * .62 && blown < 4) Bits.Add(new Bit { Note = true, Kind = blown++ % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -28, VX = -s * 5, VY = -13, Life = 1.3 });
+                if (t >= .3 + blown * .62 && blown < 4)
+                {
+                    Bits.Add(new Bit { Note = true, Kind = blown % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -28, VX = -s * 5, VY = -13, Life = 1.3 });
+                    blown++;
+                }
                 if (t > 1.9) Ablaze = true;
                 smoke -= dt;
                 if (t > 1.3 && smoke < 0) { smoke = .22; Smoke(s * TipX, TipY - (Ablaze ? 18 : 8), t > 2.2 ? 0 : 1); }
@@ -2210,34 +2229,74 @@ class Pet
         foreach (var _ in Crash(dir)) yield return 0;
     }
 
-    // 撞墙：弹回来，脚下一滑仰面摔倒，躺着冒星星，爬起来晕头转向，最后甩甩脑袋
+    // 撞墙：脸贴上去，弹回来，仰面摔倒，颠一下再滑一段，躺着冒星星，爬起来晕头转向，最后甩甩脑袋
     IEnumerable<int> Crash(int dir)
     {
         bool wall = bonk != 0;
-        skating = false; bonk = 0; tPush = 0; tSink = 0;
-        Dizzy = true; DizzyT = 0;                             // 从撞上那一刻起一直是晕眼
-        tTurn = 0; tEye = 1; tArmL = tArmR = 1;
+        skating = false; bonk = 0; tPush = 0;
+        tTurn = 0; tArmL = tArmR = 1;
         if (wall)
         {
-            VX = 0; tLean = dir; tTilt = dir * 3;             // 先贴在墙上顿一下
-            Chips(8, -dir, dir * 20, -18);
-            for (double t = 0; t < .16; t += dt) { DizzyT += dt; yield return 0; }
+            VX = 0; Strain = true; tLean = dir; tSink = 3; pomPull = dir * 9;
+            Bam = 0; BamX = X + dir * 20; BamY = Y - 30;
+            Chips(6, -dir, dir * 20, -18);
+            for (int i = 0; i < 16; i++)                      // 墙上震下来的雪
+                Bits.Add(new Bit { Dust = true, Stay = true, White = i % 3 != 0, X = dir * (23 - rnd.NextDouble() * 5), Y = -20 - rnd.NextDouble() * 50, VX = -dir * (15 + rnd.NextDouble() * 75), VY = -50 + rnd.NextDouble() * 50, G = 230, Life = .9 });
+            double from = Tilt;
+            for (double t = 0; t < .1; t += dt)               // 身子收不住，一下子拍到墙上
+            {
+                Tilt = tTilt = from + (dir * 3 - from) * Math.Min(1, t / .05);
+                yield return 0;
+            }
+            Strain = false;
         }
-        tLean = 0; tTilt = 0;
+        Dizzy = true; DizzyT = 0; tEye = 1;
+        tLean = 0; tTilt = 0; tSink = 0; pomPull = -dir * 6;
+        Skates = false; Loosed = true;                        // 雪橇从脚下弹出去，在原地打着转
+        SledX = X; SledY = Y; SledA = 0; sledHops = 0; sledFloor = Ground;
+        double drop = Math.Max(0, Ground - Y), fly = (235 + Math.Sqrt(235 * 235 + 1520 * drop)) / 760;
+        sledVX = drop > 30 ? (wall ? -dir * 150 : dir * 75) : wall ? -dir * 14 : dir * 60;       // 从高处掉下去的话跟人一起飞，免得离太远
+        sledVY = -235; sledSpin = -dir * 360 * Math.Max(1, Math.Round(fly * 1.6)) / fly;         // 落地时正好转完整圈
+        Y -= 4;                                               // 刚才站在雪橇上，本来就高两格
         On = null; air = thrown = true; apex = Y; bounce = lastFall = spinA = spinV = spun = 0;
-        VX = wall ? -dir * 150 : dir * 90; VY = -190;
-        Skates = false;                                       // 雪橇从脚下飞出去，打着转
-        Bits.Add(new Bit { Sled = true, Y = -4, VX = dir * 75, VY = -210, G = 520, Life = .75 });
-        BedSide = -dir; tLie = 1; lieRate = 3;
+        VX = wall ? -dir * 175 : dir * 90; VY = -200;
+        BedSide = -dir; tLie = 1; lieRate = 2.3;
+        do { DizzyT += dt; yield return 0; } while (Airborne);
+        if (Lie > .5)                                         // 背着地，颠一下
+        {
+            Lie = 1; Puff();
+            thrown = true; VX = -dir * (wall ? 95 : -60); VY = -80;
+            do { DizzyT += dt; yield return 0; } while (Airborne);
+        }
+        if (VX == 0) VX = -dir * (wall ? 60 : -40);
         do { DizzyT += dt; yield return 0; } while (Airborne || Sliding || Lie < 1);
-        Stars = true; tArmL = tArmR = 0;
+        Stars = true; tArmL = tArmR = 0; pomPull = 0;
         for (double t = 0; t < 1.7; t += dt) { DizzyT += dt; yield return 0; }
         tLie = 0; lieRate = 2.4;
+        if (Loosed) { Loosed = false; SledPuff = 0; }
         while (Lie > 0) { DizzyT += dt; yield return 0; }
         foreach (var _ in Reel()) yield return 0;
         foreach (var _ in Shake()) yield return 0;
         tEye = 1;
         foreach (var _ in Wait(.4)) yield return 0;
+    }
+
+    void FlySled()
+    {
+        if (Bam >= 0) Bam += dt;
+        if (Bam > .3) Bam = -1;
+        if (SledPuff >= 0) SledPuff += dt;
+        if (SledPuff > .5) SledPuff = -1;
+        if (Loosed && Math.Abs(SledX - X) > 112) { Loosed = false; SledPuff = 0; }        // 离得太远，画不下了
+        if (!Loosed || sledHops > 2) return;
+        sledVY += 760 * dt; SledX += sledVX * dt; SledY += sledVY * dt; SledA += sledSpin * dt;
+        if (sledVY < 0 || SledY < sledFloor) return;
+        SledY = sledFloor; sledHops++;                        // 落地：转到最近的一面，再弹一下
+        SledA = 0;
+        if (sledHops == 1) { sledVY = -85; sledVX *= .6; sledSpin = 0; }
+        else if (sledHops == 2) { sledVY = -36; sledVX *= .5; }
+        for (int i = 0; i < 4 - sledHops; i++)
+            Bits.Add(new Bit { Dust = true, White = i % 2 == 0, X = SledX - X + (i - 1) * 16, Y = -2, VX = (i - 1) * 40, VY = -20 - rnd.NextDouble() * 20, G = 190, Life = .4 });
     }
 
     // 雪橇尾巴后面扬起的雪粒
@@ -2606,14 +2665,14 @@ class Pet
             if (stop >= 0) stop += dt;                        // 快结束时动作慢慢收小，不突然停
             long n = (long)Math.Floor(Beat);
             amp += ((stop >= 0 ? 0 : .55 + .6 * Loud) - amp) * Math.Min(1, dt * (stop >= 0 ? 9 : 2));
-            Sink = tSink = amp * 3.6 * Dip(Beat);             // 身子先沉，头慢半拍跟上，耳机再慢半拍弹一下
-            Nod = amp * 3.2 * Dip(Beat - .13);
-            Bounce = amp * 2.4 * (Dip(Beat - .27) - Dip(Beat - .13));
-            double sway = Math.Cos(Math.PI * (Beat - .06));   // 左右摇是一整条弧线，两拍一个来回
+            Sink = tSink = amp * 3.6 * Dip(Beat + .03);       // 身子和头正好在重音上沉到底，耳机慢一点弹一下。画出来要一点时间，所以稍微提前
+            Nod = amp * 3.2 * Dip(Beat - .01);
+            Bounce = amp * 2.4 * (Dip(Beat - .14) - Dip(Beat - .01));
+            double sway = Math.Cos(Math.PI * (Beat + .02));   // 左右摇是一整条弧线，两拍一个来回
             Tilt = tTilt = amp * 2.1 * sway;
-            pomPull = -4.5 * amp * Math.Cos(Math.PI * (Beat - .3));
+            pomPull = -4.5 * amp * Math.Cos(Math.PI * (Beat - .2));
             tTurn = sway * .5;
-            tArmL = Math.Max(0, amp * .62 * Math.Cos(Math.PI * (Beat - .2))); tArmR = Math.Max(0, -amp * .62 * Math.Cos(Math.PI * (Beat - .2)));
+            tArmL = Math.Max(0, amp * .62 * Math.Cos(Math.PI * (Beat - .05))); tArmR = Math.Max(0, -amp * .62 * Math.Cos(Math.PI * (Beat - .05)));
             tEye = n / 8 % 2 == 1 ? .15 : 1;                  // 听入迷了，眯一会儿眼
             if (Loud > .75 && stop < 0 && n >= hopped && n % 8 == 0)      // 很响的时候偶尔踩着重音蹦一下
             {

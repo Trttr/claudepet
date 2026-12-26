@@ -20,7 +20,7 @@ concurrency:
 jobs:
   copy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
       GH_TOKEN: ${{ github.token }}
@@ -64,7 +64,7 @@ jobs:
             n=$(basename "$f")
             for i in 1 2 3; do
               has "$n" && break
-              ask -F "file=@$f" "$API/releases/$id/attach_files" | jq -r '.name // .message' || true
+              ask -m 900 -F "file=@$f" "$API/releases/$id/attach_files" | jq -r '.name // .message' || true
               sleep 5
             done
           done
@@ -72,6 +72,6 @@ jobs:
           # What people download has to be the same file
           for f in files/*; do
             n=$(basename "$f")
-            curl -sSL --retry 5 --retry-all-errors -m 180 -o check "https://gitee.com/Trttr/brickpet/releases/download/$TAG/$n"
+            curl -sSL --retry 5 --retry-all-errors -m 900 -o check "https://gitee.com/Trttr/brickpet/releases/download/$TAG/$n"
             cmp "$f" check && echo "$n is the same"
           done
