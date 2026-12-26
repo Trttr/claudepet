@@ -232,7 +232,7 @@ class PixelPanel: PixelPage {
         }
         set(value) {
             self.tab = value
-            var h: Int = self.tab == 0 ? 238 : self.tab == 3 ? 194 : 216
+            var h: Int = self.tab == 0 ? 238 : self.tab == 3 ? 194 : self.tab == 1 ? 120 + self.Rows * 24 : 216
             self.High = h
         }
     }
@@ -279,15 +279,24 @@ class PixelPanel: PixelPage {
         }
     }
 
-    func Actions(_ g: Pix!) {
-        g.Text(Words.T("让它去做"), Pix.Faint, 9, 50)
-        var list: [[String]] = [["堆雪人", "snow"], ["去散步", "walk"], ["爬窗口", "climb"], ["滑雪橇", "skate"], ["跳一跳", "jump"], ["打招呼", "wave"], ["睡一会儿", "sleep"], ["看时间", "clock"], ["听歌", "listen"], ["写代码", "code"], ["钓鱼", "fish"]]
+    var Rows: Int {
+        return (self.Tasks().Count + 2) / 3
+    }
+
+    func Tasks() -> [[String]] {
+        var list: [[String]] = [["堆雪人", "snow"], ["去散步", "walk"], ["爬窗口", "climb"], ["滑雪橇", "skate"], ["跳一跳", "jump"], ["打招呼", "wave"], ["睡一会儿", "sleep"], ["看时间", "clock"], ["听歌", "listen"], ["写代码", "code"], ["钓鱼", "fish"], ["烤棉花糖", "roast"], ["看书", "read"]]
         if self.my.TwoScreens {
             list.Add(["去另一屏", "cross"])
         }
-        self.Grid(g, list, 65)
-        g.Text(Words.T("雪人"), Pix.Faint, 9, 167)
-        self.Grid(g, [["融化", "melt"], ["打包", "pack"], ["展开", "unpack"]], 182)
+        return list
+    }
+
+    func Actions(_ g: Pix!) {
+        g.Text(Words.T("让它去做"), Pix.Faint, 9, 50)
+        self.Grid(g, self.Tasks(), 65)
+        var y: Int = 71 + self.Rows * 24
+        g.Text(Words.T("雪人"), Pix.Faint, 9, y)
+        self.Grid(g, [["融化", "melt"], ["打包", "pack"], ["展开", "unpack"]], y + 15)
     }
 
     func Grid(_ g: Pix!, _ list: [[String]], _ top: Int) {

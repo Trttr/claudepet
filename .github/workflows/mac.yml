@@ -1,0 +1,63 @@
+# Tests and builds the Mac version. The result is not signed for updates: see mac/README.md
+name: Mac
+
+on:
+  push:
+    paths: [src/**, mac/**, pet.svg, .github/workflows/mac.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: mac
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Swift code matches src
+        run: |
+          python3 tools/cs2swift.py ../src Sources/Shared
+          git diff --exit-code --stat
+      - name: Actions
+        run: ./test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: mac/build/*.png
+
+  update:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Updating itself
+        run: Tests/update.sh
+
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - name: Starts and keeps running
+        run: |
+          open build/BrickPet.app
+          sleep 15
+          pgrep -x BrickPet
+          screencapture -x build/screen.png || true
+          pkill -x BrickPet
+          lipo -archs build/BrickPet.app/Contents/MacOS/BrickPet
+          codesign --verify --strict build/BrickPet.app
+          ditto -c -k --keepParent build/BrickPet.app build/BrickPet-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BrickPet-mac
+          path: |
+            mac/build/BrickPet-mac.zip
+            mac/build/screen.png

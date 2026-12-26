@@ -1455,11 +1455,11 @@ class Pet
     List<int> Lesson()
     {
         var all = new List<int> { Coding ? Bug : OneOne };
-        var bag = unread[Coding ? 1 : 0];
+        int b = Coding ? 1 : 0;
         while (all.Count < 7)
         {
-            if (bag.Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) bag.Insert(rnd.Next(bag.Count + 1), i);
-            all.Add(bag[0]); bag.RemoveAt(0);
+            if (unread[b].Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) unread[b].Insert(rnd.Next(unread[b].Count + 1), i);
+            all.Add(unread[b][0]); unread[b].RemoveAt(0);
         }
         all.AddRange(new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two });
         return all;
@@ -1614,7 +1614,8 @@ class Pet
                     if (all % 9 > 7) { Toe = (int)(all / .5) % 2 * 2 - 1; ToeUp = 1; }    // 悬着的脚偶尔晃一晃
                     if (PageT < 0 && page > 4) { page = -rnd.NextDouble() * 2; PageT = 0; line = 0; }
                 }
-                if (PageT >= 0 && (PageT += dt / .42) >= 1) PageT = -1;
+                if (PageT >= 0) PageT += dt / .42;
+                if (PageT >= 1) PageT = -1;
                 yield return 0;
             }
         }
@@ -1649,15 +1650,18 @@ class Pet
     void Embers()
     {
         FireT += dt; emberIn -= dt; readIn -= dt;
-        if (Poof >= 0 && (Poof += dt) > .5) Poof = -1;
-        if (Glint >= 0 && (Glint += dt) > .5) Glint = -1;
+        if (Poof >= 0) Poof += dt;
+        if (Poof > .5) Poof = -1;
+        if (Glint >= 0) Glint += dt;
+        if (Glint > .5) Glint = -1;
         if (Fire > .7 && emberIn < 0)
         {
             emberIn = .35 + rnd.NextDouble() * .5;
             Bits.Add(new Bit { Ember = true, X = BedSide * FireX + (rnd.NextDouble() - .5) * 12, Y = -24, VX = (rnd.NextDouble() - .5) * 12, VY = -26 - rnd.NextDouble() * 14, Life = .7 + rnd.NextDouble() * .4 });
         }
         if (Out >= 0) Out += dt;
-        if (Broke >= 0 && (Broke += dt) > 2) Broke = -1;
+        if (Broke >= 0) Broke += dt;
+        if (Broke > 2) Broke = -1;
     }
 
     void Smoke(double x, double y, int kind) { Bits.Add(new Bit { Smoke = true, Kind = kind, X = x, Y = y, VX = (rnd.NextDouble() - .5) * 10, VY = -22 - rnd.NextDouble() * 8, Life = 1 + rnd.NextDouble() * .4 }); }
@@ -1805,7 +1809,11 @@ class Pet
             for (double t = 0; t < 3; t += dt)
             {
                 Roast = Math.Min(4.7, .95 + t * 1.5);
-                if (t >= .3 + blown * .62 && blown < 4) Bits.Add(new Bit { Note = true, Kind = blown++ % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -28, VX = -s * 5, VY = -13, Life = 1.3 });
+                if (t >= .3 + blown * .62 && blown < 4)
+                {
+                    Bits.Add(new Bit { Note = true, Kind = blown % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -28, VX = -s * 5, VY = -13, Life = 1.3 });
+                    blown++;
+                }
                 if (t > 1.9) Ablaze = true;
                 smoke -= dt;
                 if (t > 1.3 && smoke < 0) { smoke = .22; Smoke(s * TipX, TipY - (Ablaze ? 18 : 8), t > 2.2 ? 0 : 1); }

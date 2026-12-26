@@ -102,7 +102,7 @@ final class Program: NSObject, NSApplicationDelegate {
         sincePaint += dt
         let smooth = pet.Dragging || pet.Airborne || pet.Shaking || pet.Sliding || pet.Tucking || pet.Angle != 0 || carried
             || (pet.Globe != nil && (pet.Globe.Held || pet.Globe.VY > 0)) || (pet.Scene != nil && pet.Scene.VY > 0)
-        if !smooth, sincePaint < (pet.Loose || pet.Lap > 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
+        if !smooth, sincePaint < (pet.Loose || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
         sincePaint = 0
         paint()
     }

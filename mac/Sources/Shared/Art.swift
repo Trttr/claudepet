@@ -101,6 +101,15 @@ enum Art {
         if p.Rod > 0.0 {
             Art.DrawRod(dc, p)
         }
+        if p.Logs > 0.0 || p.Out >= 0.0 {
+            Art.DrawFire(dc, p)
+        }
+        if p.Stick > 0.0 {
+            Art.DrawStick(dc, p)
+        }
+        if p.Chair {
+            Art.DrawChair(dc, p)
+        }
         var hop: Double = Art.Q(p.Hop)
         if hop > 0.0 {
             dc.PushTransform(TranslateTransform(0.0, -hop))
@@ -134,6 +143,24 @@ enum Art {
         if p.Tuck != 0 {
             Art.DrawTuck(dc, s, p)
         }
+        if p.Lens > 0.0 || p.Paw {
+            Art.DrawLens(dc, s, p)
+        }
+        if p.Book > 0.0 {
+            Art.DrawBook(dc, s, p)
+        }
+        if p.Twig > 0.0 {
+            Art.DrawTwig(dc, p)
+        }
+        if p.AtMouth {
+            Art.DrawMallow(dc, p, round2(Double(p.BedSide) * p.TipX / Art.Cell), round2(p.TipY / Art.Cell))
+        }
+        if p.Broke >= 0.0 {
+            Art.DrawBroken(dc, p)
+        }
+        if p.Poof >= 0.0 {
+            Art.DrawChairPuff(dc, p)
+        }
         if hop > 0.0 {
             dc.Pop()
         }
@@ -145,6 +172,12 @@ enum Art {
                 continue
             } else if b.Ribbon {
                 Art.DrawRibbon(dc, b)
+            } else if b.Ember {
+                Art.Dot(dc, b.Age < b.Life * 0.5 ? Art.Flame[chr("y")]! : Art.Flame[chr("o")]!, b.X, b.Y)
+            } else if b.Smoke {
+                Art.DrawSmoke(dc, b)
+            } else if b.Bubble {
+                Art.DrawBubble(dc, b)
             } else if b.Sweat {
                 dc.DrawRectangle(Art.Pal[chr("z")]!, nil, Rect(Art.Q(b.X), Art.Q(b.Y), Art.Cell, Art.Cell * 2.0))
                 dc.DrawRectangle(Art.Water, nil, Rect(Art.Q(b.X), Art.Q(b.Y) - Art.Cell, Art.Cell, Art.Cell))
@@ -463,6 +496,504 @@ enum Art {
             }
         }
         return sum
+    }
+    // ---------- 看书 ----------
+    static var Study: [UInt16: Color] = [chr("k"): Art.B("#16352C"), chr("g"): Art.B("#2C6A56"), chr("l"): Art.B("#45917A"), chr("s"): Art.B("#1F4E40"), chr("n"): Art.B("#E0B04A"), chr("w"): Art.B("#5E3B24"), chr("c"): Art.B("#8C2F3C"), chr("C"): Art.B("#A8424E"), chr("q"): Art.B("#4E1922"), chr("a"): Art.B("#2B5C96"), chr("A"): Art.B("#4580BE"), chr("z"): Art.B("#17335A"), chr("y"): Art.B("#F2C14E"), chr("p"): Art.B("#FFFAF0"), chr("P"): Art.B("#D9CDB8")]
+
+    static func Boxes(_ dc: DrawingContext!, _ c: UInt16, _ a: [Double]) {
+        do {
+            var i: Int = 0
+            while i < a.Length {
+                Art.Box(dc, Art.Study[c]!, a[i], a[i + 1], a[i + 2], a[i + 3])
+                i += 4
+            }
+        }
+    }
+
+    // 一把扶手椅，正对着前面。左右对称，只写右半边
+    static func DrawChair(_ dc: DrawingContext!, _ p: Pet!) {
+        Art.Boxes(dc, chr("w"), [-13.0, -2.0, 3.0, 2.0, 10.0, -2.0, 3.0, 2.0])
+        Art.Boxes(dc, chr("k"), [-10.0, -29.0, 20.0, 1.0, -12.0, -28.0, 24.0, 1.0, -13.0, -27.0, 26.0, 25.0])   // 靠背
+        Art.Boxes(dc, chr("g"), [-10.0, -28.0, 20.0, 1.0, -12.0, -27.0, 24.0, 22.0])
+        Art.Boxes(dc, chr("l"), [-10.0, -28.0, 20.0, 1.0, -12.0, -27.0, 2.0, 1.0, 10.0, -27.0, 2.0, 1.0])
+        Art.Boxes(dc, chr("s"), [-12.0, -13.0, 24.0, 8.0])
+        do {
+            var i: Int = 0
+            while i < 4 {
+                Art.Boxes(dc, chr("n"), [-12.0, Double(-25 + i * 3), 1.0, 1.0, 11.0, Double(-25 + i * 3), 1.0, 1.0])
+                i += 1
+            }
+        }
+        var low: Double = round2(p.Dent / Art.Cell)
+        var top: Double = -10.0 + low   // 坐垫：中间压下去，两边鼓起来
+        Art.Boxes(dc, chr("k"), [-11.0, top - 1.0, 22.0, 9.0 - low])
+        Art.Boxes(dc, chr("g"), [-10.0, top, 20.0, 5.0 - low + 1.0])
+        Art.Boxes(dc, chr("l"), [-10.0, top, 20.0, 1.0])
+        Art.Boxes(dc, chr("s"), [-10.0, -4.0, 20.0, 1.0])
+        Art.Boxes(dc, chr("g"), [-10.0, -3.0, 20.0, 1.0])
+        if low > 0.0 {
+            for x in [-11, 9] {
+                Art.Boxes(dc, chr("k"), [Double(x), top - 2.0, 2.0, 1.0])
+                Art.Boxes(dc, chr("l"), [Double(x), top - 1.0, 2.0, 1.0])
+            }
+        }
+        for d in [-1, 1] {
+            var x: Double = d < 0 ? -17.0 : 10.0
+            Art.Boxes(dc, chr("k"), [x + 1.0, -14.0, 5.0, 1.0, x, -13.0, 7.0, 11.0])
+            Art.Boxes(dc, chr("g"), [x + 1.0, -13.0, 5.0, 10.0])
+            Art.Boxes(dc, chr("l"), [x + 1.0, -13.0, 5.0, 1.0])
+            Art.Boxes(dc, chr("s"), [x + 1.0, -9.0, 5.0, 1.0, d < 0 ? x + 5.0 : x + 1.0, -8.0, 1.0, 5.0])
+            Art.Boxes(dc, chr("n"), [x + 3.0, -11.0, 1.0, 1.0, x + 3.0, -5.0, 1.0, 1.0])
+        }
+    }
+
+    static func DrawChairPuff(_ dc: DrawingContext!, _ p: Pet!) {
+        var n: Int = Int(p.Poof / 0.07)
+        if n >= Art.PuffSize.Length {
+            return
+        }
+        for x in [-9, 9, 0] {
+            dc.PushTransform(TranslateTransform(Double(x) * Art.Cell, 0.0))
+            Art.DrawPuff(dc, n, x == 0 ? -10.0 : 0.0)
+            dc.Pop()
+        }
+    }
+
+    // 单片眼镜：右眼外面一圈金边，链子拴在身子侧面。戴好以后镜片里的眼睛大一圈
+    static func DrawLens(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
+        var sink: Double = round2((p.Nod + max(0.0, p.Sink * 0.9)) / Art.Cell)
+        var x: Double = 2.0 + round2(p.LensX)
+        var y: Double = -16.0 + round2(p.LensY) + sink
+        if p.Lens > 0.0 {
+            if p.Pocket {
+                dc.PushClip(RectangleGeometry(Rect(-80.0, -200.0, 160.0, 200.0 + (-8.0 + sink) * Art.Cell)))
+            }
+            var ax: Double = 8.0
+            var ay: Double = -12.0 + sink
+            var bx: Double = x + 5.0
+            var by: Double = y + (p.LensY > 6.0 ? 0.0 : 5.0)
+            var sag: Double = max(0.0, 6.0 - abs(by - ay))
+            do {
+                var i: Int = 0
+                while i <= 6 {
+                    var k: Double = Double(i) / 6.0
+                    if i % 2 == 0 || p.LensY > 6.0 {
+                        Art.Boxes(dc, chr("n"), [round2(ax + (bx - ax) * k), round2(ay + (by - ay) * k + sin(Double.pi * k) * sag), 1.0, 1.0])
+                    }
+                    i += 1
+                }
+            }
+            if p.LensOn {
+                Art.Box(dc, s.Body.Fills[0], x + 1.0, y + 1.0, 4.0, 4.0)
+                var ex: Double = x + 1.0 + (p.Turn * 2.0 + p.LookX * 1.4 > 0.9 ? 1.0 : 0.0)
+                var ey: Double = y + 1.0 + (p.LookY * 1.4 > 0.9 ? 1.0 : 0.0)
+                var ink: Color = s.Eyes.Fills[0]
+                if p.Happy {
+                    Art.Box(dc, ink, x + 2.0, y + 2.0, 2.0, 1.0)
+                    Art.Box(dc, ink, x + 1.0, y + 3.0, 1.0, 1.0)
+                    Art.Box(dc, ink, x + 4.0, y + 3.0, 1.0, 1.0)
+                } else if p.Eye > 0.6 {
+                    Art.Box(dc, ink, ex, ey, 3.0, p.Eye > 1.27 ? 4.0 - (ey - y - 1.0) : 3.0)
+                } else {
+                    Art.Box(dc, ink, x + 1.0, y + 3.0, 4.0, 1.0)
+                }
+            }
+            Art.Boxes(dc, chr("y"), [x + 1.0, y, 4.0, 1.0, x + 1.0, y + 5.0, 4.0, 1.0, x, y + 1.0, 1.0, 4.0, x + 5.0, y + 1.0, 1.0, 4.0])
+            if p.Glint >= 0.0 {
+                var at: Int = Int(p.Glint / 0.06)
+                do {
+                    var r: Int = 0
+                    while r < 4 {
+                        do {
+                            var i: Int = 0
+                            while i < 2 {
+                                var c: Int = at - r + i - 1
+                                if c >= 0 && c < 4 {
+                                    Art.Box(dc, Art.White, x + 1.0 + Double(c), y + 1.0 + Double(r), 1.0, 1.0)
+                                }
+                                i += 1
+                            }
+                        }
+                        r += 1
+                    }
+                }
+                if at > 3 && at < 8 {
+                    Art.Box(dc, Art.White, x + 5.0, y - 2.0, 1.0, 3.0)
+                    Art.Box(dc, Art.White, x + 4.0, y - 1.0, 3.0, 1.0)
+                }
+            }
+            if p.Pocket {
+                dc.Pop()
+            }
+        }
+        if p.Paw {
+            Art.Hand(dc, s, p.PawX, Art.Q(p.PawY) + sink * Art.Cell)
+        }
+    }
+    // 摊开的书，封面朝外，两只手托着两边。翻页时一张纸从右边翻到左边
+    static let CodeCover: [String] = ["........y.....", ".yyyy....y....", "..........y...", ".yyyy....y....", "........y.yyy."]
+    static let Cover: [String] = [".........yy...", ".yyyy...y..y..", "........yyyy..", ".yyyy...y..y..", "........y..y.."]
+
+    static func DrawBook(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
+        var w: Double = round2(8.0 * min(1.0, 0.3 + 0.7 * p.Book))
+        var y: Double = round2(-9.0 + (1.0 - p.Book) * 4.0 + (p.Sink * 0.9 + p.Nod) / Art.Cell)
+        var high: Double = 8.0
+        if p.Turning <= 0.0 {
+            Art.Boxes(dc, chr("p"), [1.0 - w, y - 1.0, w * 2.0 - 2.0, 1.0])
+            Art.Boxes(dc, chr("P"), [-1.0, y - 1.0, 2.0, 1.0])
+            if p.PageT >= 0.0 {
+                var n: Int = min(4, Int(p.PageT * 5.0))
+                if n == 0 {
+                    Art.Boxes(dc, chr("p"), [2.0, y - 2.0, 5.0, 1.0])
+                } else if n == 1 {
+                    Art.Boxes(dc, chr("p"), [1.0, y - 4.0, 3.0, 3.0])
+                    Art.Boxes(dc, chr("P"), [4.0, y - 4.0, 1.0, 3.0])
+                } else if n == 2 {
+                    Art.Boxes(dc, chr("p"), [-1.0, y - 5.0, 2.0, 4.0])
+                    Art.Boxes(dc, chr("P"), [1.0, y - 5.0, 1.0, 4.0])
+                } else if n == 3 {
+                    Art.Boxes(dc, chr("p"), [-4.0, y - 4.0, 3.0, 3.0])
+                    Art.Boxes(dc, chr("P"), [-5.0, y - 4.0, 1.0, 3.0])
+                } else {
+                    Art.Boxes(dc, chr("p"), [-7.0, y - 2.0, 5.0, 1.0])
+                }
+            }
+        }
+        if p.Turning > 0.0 {
+            var k: Double = abs(cos(Double.pi * p.Turning))
+            high = max(1.0, round2(8.0 * k))
+            y += round2((8.0 - high) / 2.0)
+        }
+        Art.Boxes(dc, p.Coding ? chr("z") : chr("q"), [-w, y, w * 2.0, high])
+        if high > 1.0 {
+            Art.Boxes(dc, p.Coding ? chr("a") : chr("c"), [1.0 - w, y, w * 2.0 - 2.0, high - 1.0])
+        }
+        Art.Boxes(dc, p.Coding ? chr("A") : chr("C"), [1.0 - w, y, w * 2.0 - 2.0, 1.0])
+        Art.Boxes(dc, p.Coding ? chr("z") : chr("q"), [-1.0, y, 2.0, high])
+        if w > 6.0 && high > 6.0 {
+            do {
+                var r: Int = 0
+                while r < 5 {
+                    do {
+                        var i: Int = 0
+                        while i < 14 {
+                            if (p.Coding ? Art.CodeCover : Art.Cover)[r][i] == chr("y") {
+                                Art.Boxes(dc, chr("y"), [p.BookBack ? Double(6 - i) : Double(i - 7), p.BookBack ? y + 5.0 - Double(r) : y + 1.0 + Double(r), 1.0, 1.0])
+                            }
+                            i += 1
+                        }
+                    }
+                    r += 1
+                }
+            }
+        }
+        Art.Hand(dc, s, -w * Art.Cell - 4.0, y * Art.Cell + 6.0)
+        Art.Hand(dc, s, w * Art.Cell - 4.0, y * Art.Cell + 6.0)
+    }
+    // 气泡里的东西，每种宽 11 格
+    static var Ideas: [UInt16: Color] = [chr("k"): Art.B("#2A2F3D"), chr("b"): Art.B("#3F86C2"), chr("B"): Art.B("#8CC4EC"), chr("r"): Art.B("#E0523F"), chr("g"): Art.B("#3F9A62"), chr("G"): Art.B("#8FD694"), chr("y"): Art.B("#F2B632"), chr("Y"): Art.B("#FFE08A"), chr("p"): Art.B("#8E6BD1"), chr("o"): Art.B("#F08A3C"), chr("e"): Art.B("#8A93A3")]
+    static let IdeaMaps: [[String]] = [[".kk.....kk.", "kkk....kkk.", ".kk..r..kk.", ".kk.rrr.kk.", ".kk..r..kk.", ".kk.....kk.", "kkkk...kkkk"], [".......ggg.", "......ggggg", "gggg..gg.gg", "gggg.....gg", "........gg.", "gggg...gg..", "gggg..gg...", "......ggggg", "......ggggg"], ["....ooo....", "....ooo....", "...........", "ooooooooooo", "ooooooooooo", "...........", "....ooo....", "....ooo...."], ["bb.........", "bbb........", "bbbb.......", "bb.bb......", "bb..bb.....", "bb...bb....", "bb....bb...", "bbbbbbbbbb.", "bbbbbbbbbbb"], [".....bbbbbb", ".....bbbbbb", ".....bb....", "....bb.....", "....bb.r..r", "bb..bb..rr.", ".bbbb...rr.", "..bbb..r..r", "...b......."], ["..kkkkkkkkk", ".kkkkkkkkkk", "kk.kk..kk..", "...kk..kk..", "...kk..kk..", "...kk..kk..", "..kkk..kk.k", "..kk...kkkk", "..kk....kk."], ["pppppppppp.", "pppppppppp.", ".ppp....pp.", "...ppp.....", "....ppp....", "...ppp.....", ".ppp....pp.", "pppppppppp.", "pppppppppp."], [".rr.....rr.", ".rrr...rrr.", "..rrr.rrr..", "...rrrrr...", "....rrr....", "...rrrrr...", "..rrr.rrr..", ".rrr...rrr.", ".rr.....rr."], [".bb.....bb.", "bbbb...bb..", "bbbb..bb...", ".bb..bb....", "....bb.....", "...bb..bb..", "..bb..bbbb.", ".bb...bbbb.", "bb.....bb.."], ["..ppp.ppp..", ".pp.ppp.pp.", "pp...p...pp", "pp...p...pp", ".pp.ppp.pp.", "..ppp.ppp.."], ["......kkk..", ".....kk.kk.", ".....kk....", ".....kk....", "....kkk....", "....kk.....", "....kk.....", ".kk.kk.....", "..kkk......"], ["........rrr", "..........r", "bb...bb.rrr", ".bb.bb..r..", "..bbb...rrr", "..bbb......", ".bb.bb.....", "bb...bb...."], ["........oo.", ".......oo..", "ooooooooooo", "ooooooooooo", ".....oo....", "ooooooooooo", "ooooooooooo", "..oo.......", ".oo........"], ["...ppppp...", "..ppppppp..", ".ppp...ppp.", ".pp.....pp.", ".pp.....pp.", ".pp.....pp.", "..pp...pp..", "pppp...pppp", "pppp...pppp"], [".gg........", ".ggg.......", "...gg......", "...gg......", "....gg.....", "...gggg....", "..gg..gg...", ".gg...gg...", "gg.....ggg."], ["...bbbbb...", "..bb...bb..", ".bb.....bb.", ".bb.....bb.", ".bbbbbbbbb.", ".bb.....bb.", ".bb.....bb.", "..bb...bb..", "...bbbbb..."], ["...YYYYYYYY", "..YYYYYYYYo", ".YYYYYYYYoo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyooo", "yyyyyyyyoo.", "yyyyyyyyo.."], ["...rrr.yy..", ".rrrrr.yyy.", ".rrrrr.yyyy", "rrrrrr.....", "rrrrrrrrrr.", "rrrrrrrrrr.", ".rrrrrrrr..", ".rrrrrrrr..", "...rrrr...."], ["........ggg", "........ggg", "....yyy.ggg", "....yyy.ggg", "rrr.yyy.ggg", "rrr.yyy.ggg", "rrr.yyy.ggg", "...........", "kkkkkkkkkkk"], ["....ggg....", "....ggg....", ".ggggggggg.", ".ggggggggg.", "....ggg....", "....ggg....", "...........", ".ggggggggg.", ".ggggggggg."], ["kk.......rr", "kk.......rr", "kk......rr.", "kk.....rrr.", "kk....rrr..", "kkrrrrrr...", "kk.rrrr....", "kkkkkkkkkkk", "kkkkkkkkkkk"], ["..k.....k..", "...k...k...", "...rrrrr...", "kk.rrkrr.kk", "..rrrkrrr..", "kkrrrkrrrkk", "..rrrkrrr..", "kk.rrkrr.kk", "...rrrrr..."], ["....ggg....", ".gg.ggg.gg.", "ggg.ggg.ggg", "gg..ggg..gg", "gg..ggg..gg", "gg.......gg", "gg.......gg", "ggg.....ggg", ".ggggggggg.", "...ggggg..."], ["gggg...g...", "g..g..gg...", "g..g.ggggg.", "gggg..gg.gg", ".gg....g.gg", ".gg.....gg.", ".gg.....gg.", "gggg...gggg", "g..g...g..g", "g..g...g..g", "gggg...gggg"], ["bbbb...oooo", "b..b...o..o", "b..b...o..o", "bbbb...oooo", ".bb.....oo.", ".bb....ooo.", ".bboooooo..", "bbbbooo....", "b..b.......", "b..b.......", "bbbb......."], ["pppp.......", "p..p.......", "p..p.......", "pppp.......", ".ppp...pppp", ".pppp..p..p", ".pp.pppp..p", "pppp...pppp", "p..p.......", "p..p.......", "pppp......."], ["...ooooo...", "..ooooooo..", "..oo...oo..", "oooo...oooo", "oooo...oooo", "..oo...oo..", "..ooooooo..", "...ooooo..."], ["..bb...bb..", ".bb.....bb.", ".bb.....bb.", ".bb.....bb.", "bb.......bb", ".bb.....bb.", ".bb.....bb.", ".bb.....bb.", "..bb...bb.."], ["......oo...", "..k...oo.k.", ".kk..oo..kk", "kk...oo...k", "kk...oo...k", ".kk..oo..kk", "..k.oo...k.", "....oo....."], ["kkkkkkkkkkk", "kGkkkkkkkkk", "kGGkkkkkkkk", "kkGGkkkkkkk", "kGGkkkkkkkk", "kGkkkGGGGkk", "kkkkkkkkkkk", "kkkkkkkkkkk"], ["....bbbb...", "..bbbbbbb..", ".bbbbbbbbb.", "bbbbbbbbbbb", "bbbbbbbbbbb", "BBBBBBBBBBB", ".BBBBBBBBB."], [".bbbbbbbbb.", "bbbbbbbbbbb", ".BBBBBBBBB.", "bbbbbbbbbbb", "bbbbbbbbbbb", ".BBBBBBBBB.", "bbbbbbbbbbb", "bbbbbbbbbbb", ".bbbbbbbbb."], ["...eeeee...", "..ee...ee..", "..ee...ee..", ".yyyyyyyyy.", ".yyyykyyyy.", ".yyyykyyyy.", ".yyyyyyyyy.", ".yyyyyyyyy."], ["yyyyy......", "yyyyyyyyyyy", "yyyyyyyyyyy", "YYYYYYYYYYY", "yyyyyyyyyyy", "yyyyyyyyyyy", "yyyyyyyyyyy", "yyyyyyyyyyy"], [".kkk....kk.", "kk.kk..kkk.", "kk.kk...kk.", "kk.kk...kk.", "kk.kk...kk.", "kk.kk...kk.", ".kkk...kkkk"], ["...e..e....", "....e..e...", "...........", "rrrrrrrr...", "rrrrrrrrrr.", "rrrrrrrr.rr", "rrrrrrrr.rr", "rrrrrrrrrr.", ".rrrrrr...."]]
+    static let Swirl: [String] = ["...ppppp...", ".ppppppppp.", ".pp.....ppp", "pp.......pp", "pp..ppp..pp", "pp..pppp.pp", "pp..pp..ppp", "pp..ppppppp", ".pp..pppp..", ".ppp.......", "..ppp......"]
+    static let WhyMap: [String] = ["..bbbbbbb..", ".bbbbbbbbb.", ".bbb...bbb.", ".......bbb.", ".....bbbb..", "....bbb....", "....bbb....", "...........", "....bbb....", "....bbb...."]
+    static let AhaMap: [String] = ["...rrrrr...", "...rrrrr...", "...rrrrr...", "....rrr....", "....rrr....", "....rrr....", "...........", "....rrr....", "....rrr...."]
+    static let LampMap: [String] = ["..eeeee..", ".eyyyyye.", "eywwyyyye", "eywyyyyye", "eyyyyyyye", ".eyyyyye.", "..eyyye..", "..ggggg..", "..ggggg..", "...ggg..."]
+
+    static func DrawBubble(_ dc: DrawingContext!, _ b: Bit!) {
+        var left: Double = b.Life - b.Age
+        var x: Double = round2((b.X + sin(b.Age * 2.2) * 2.0) / Art.Cell)
+        var y: Double = round2(b.Y / Art.Cell)
+        if left < 0.14 {
+            var f: Double = left < 0.07 ? 10.0 : 9.0
+            for dx in [-1, 1] {
+                for dy in [-1, 1] {
+                    Art.Box(dc, Art.FishEdge, x + Double(dx) * round2(f * 0.8), y + Double(dy) * round2(f * 0.7), 1.0, 1.0)
+                }
+            }
+            Art.Box(dc, Art.FishEdge, x, y - f, 1.0, 1.0)
+            Art.Box(dc, Art.FishEdge, x, y + f, 1.0, 1.0)
+            Art.Box(dc, Art.FishEdge, x - f - 1.0, y, 1.0, 1.0)
+            Art.Box(dc, Art.FishEdge, x + f + 1.0, y, 1.0, 1.0)
+            return
+        }
+        var rad: Double = b.Age < 0.05 ? 2.0 : b.Age < 0.1 ? 4.4 : b.Age < 0.15 ? 7.0 : b.Age < 0.22 ? 9.3 : 8.5
+        var R: Int = 10
+        do {
+            var j: Int = -R
+            while j <= R {
+                do {
+                    var i: Int = -R
+                    while i <= R {
+                        var q: Double = sqrt(Double(i * i) * 0.82 + Double(j * j))
+                        if q > rad {
+                            i += 1
+                            continue
+                        }
+                        var edge: Bool = sqrt(Double((abs(i) + 1) * (abs(i) + 1)) * 0.82 + Double(j * j)) > rad || sqrt(Double(i * i) * 0.82 + Double((abs(j) + 1) * (abs(j) + 1))) > rad
+                        Art.Box(dc, edge ? Art.FishEdge : Art.White, x + Double(i), y + Double(j), 1.0, 1.0)
+                        i += 1
+                    }
+                }
+                j += 1
+            }
+        }
+        if b.Age < 0.15 {
+            return
+        }
+        if b.Kind == Pet.Bulb {
+            var lit: Bool = b.Age > 0.55 || b.Age > 0.4 && b.Age < 0.47
+            do {
+                var r: Int = 0
+                while r < Art.LampMap.Length {
+                    do {
+                        var c: Int = 0
+                        while c < 9 {
+                            var ch: UInt16 = Art.LampMap[r][c]
+                            if ch != chr(".") {
+                                Art.Box(dc, ch == chr("g") ? Art.BulbCap : ch == chr("e") ? lit ? Art.BulbEdge : Art.BulbOffEdge : ch == chr("w") ? Art.White : lit ? Art.BulbInk : Art.BulbOff, x - 4.0 + Double(c), y - 5.0 + Double(r), 1.0, 1.0)
+                            }
+                            c += 1
+                        }
+                    }
+                    r += 1
+                }
+            }
+            if !lit {
+                return
+            }
+            var far: Double = Double(11 + Int(b.Age / 0.16) % 2)
+            Art.Box(dc, Art.RayInk, x, y - far - 1.0, 1.0, 2.0)
+            for d in [-1, 1] {
+                Art.Box(dc, Art.RayInk, d < 0 ? x - far - 2.0 : x + far + 1.0, y, 2.0, 1.0)
+                for e in [-1, 1] {
+                    Art.Box(dc, Art.RayInk, x + Double(d) * (far - 2.0), y + Double(e) * (far - 3.0), 1.0, 1.0)
+                    Art.Box(dc, Art.RayInk, x + Double(d) * (far - 1.0), y + Double(e) * (far - 2.0), 1.0, 1.0)
+                }
+            }
+            return
+        }
+        var m: [String] = b.Kind == Pet.Muddle ? Art.Swirl : b.Kind == Pet.Ask ? Art.WhyMap : b.Kind == Pet.Aha ? Art.AhaMap : Art.IdeaMaps[b.Kind]
+        var turn: Int = b.Kind == Pet.Muddle ? Int(b.Age / 0.13) % 4 : 0
+        var h: Int = m.Length
+        do {
+            var r: Int = 0
+            while r < h {
+                do {
+                    var c: Int = 0
+                    while c < 11 {
+                        if m[r][c] == chr(".") {
+                            c += 1
+                            continue
+                        }
+                        var i: Int = c - 5
+                        var j: Int = r - h / 2
+                        var q: Int
+                        do {
+                            var k: Int = 0
+                            while k < turn {
+                                q = i
+                                i = -j
+                                j = q
+                                k += 1
+                            }
+                        }
+                        Art.Box(dc, Art.Ideas[m[r][c]]!, x + Double(i), y + Double(j), 1.0, 1.0)
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+    // ---------- 烤棉花糖 ----------
+    static var Flame: [UInt16: Color] = [chr("r"): Art.B("#E2482D"), chr("o"): Art.B("#F8982A"), chr("y"): Art.B("#FFD84F"), chr("w"): Art.B("#FFF6CF"), chr("d"): Art.B("#4A2F20"), chr("b"): Art.B("#6E4527"), chr("B"): Art.B("#94623A"), chr("e"): Art.B("#D9A86C"), chr("E"): Art.B("#F0CB94"), chr("h"): Art.B("#F8982A")]
+    static let Fires: [[String]] = [["....r....", "....rr...", "..r.orr..", "..rrooor.", ".rrooyor.", ".royyyorr", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo."], ["...r.....", "...rr..r.", "..rror.r.", "..roorrr.", ".rrooyor.", "rroyyyor.", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo."], [".....r...", "..r.rr...", "..r.rorr.", ".rrroor..", ".rooyorr.", ".royyyorr", "rooyyyoor", "royywyyor", "rowwyyyor", ".oywwyyo."], ["...r.....", "...rr....", ".r.roor..", ".rrooor..", ".rroyoorr", "rroyyyor.", "rooyyyoor", "royywyyor", "royywwyor", ".oyywwyo."]]
+    static let MidFires: [[String]] = [["...r.", "..rr.", ".roor", "royor", "oywyo"], [".r...", ".rr..", "roor.", "royor", "oywyo"]]
+    static let LowFires: [[String]] = [[".r.", "roo", "oyo"], ["..r", "oor", "oyo"]]
+    static let LogsMap: [String] = ["...db.....bd...", "..dbBb...bBbd..", ".dEebBbbbBbeEd.", ".deEbBBBBBbEed.", "..ddbbbbbbbdd.."]
+    static let Toast: [Color] = [Art.B("#FFFAF0"), Art.B("#FBE6BC"), Art.B("#F0BC68"), Art.B("#D08A3C"), Art.B("#4B3A36"), Art.B("#33282A")]
+    static let ToastEdge: Color = Art.B("#6B4A36")
+    static let CharEdge: Color = Art.B("#1E1819")
+    static let Twig: Color = Art.B("#7A5232")
+    static let SmokeInk: [Color] = [Art.B("#3C3A42"), Art.B("#6A6873"), Art.B("#33282A")]
+
+    static func Sprite1(_ dc: DrawingContext!, _ m: [String], _ x: Double, _ y: Double) {
+        do {
+            var r: Int = 0
+            while r < m.Length {
+                do {
+                    var c: Int = 0
+                    while c < m[r].Length {
+                        if m[r][c] != chr(".") {
+                            Art.Box(dc, Art.Flame[m[r][c]]!, x + Double(c), y + Double(r), 1.0, 1.0)
+                        }
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+
+    static func DrawFire(_ dc: DrawingContext!, _ p: Pet!) {
+        var cx: Double = round2(Double(p.BedSide) * Pet.FireX / Art.Cell)
+        if p.Logs > 0.0 {
+            var k: Double = p.Logs
+            var x: Double = round2(Double(p.BedSide * 12) + (cx - Double(p.BedSide * 12)) * k)
+            var y: Double = round2(-5.0 - sin(Double.pi * k) * 9.0 - 5.0 * (1.0 - k))
+            Art.Sprite1(dc, Art.LogsMap, x - 7.0, y)
+            if p.Fire > 0.0 {
+                var set: [[String]] = p.Fire < 0.35 ? Art.LowFires : p.Fire < 0.75 ? Art.MidFires : Art.Fires
+                var m: [String] = set[Int(p.FireT * 8.0) % set.Length]
+                Art.Sprite1(dc, m, cx - Double(m[0].Length / 2), Double(-3 - m.Length))
+                if p.Fire > 0.35 {
+                    do {
+                        var i: Int = 0
+                        while i < 3 {
+                            Art.Box(dc, Art.Flame[(Int(p.FireT * 5.0) + i) % 3 == 0 ? chr("y") : chr("h")]!, cx - 3.0 + Double(i * 3), -3.0, 1.0, 1.0)   // 木头上烧红的地方
+                            i += 1
+                        }
+                    }
+                }
+            }
+        }
+        if p.Out >= 0.0 {
+            var n: Int = Int(p.Out / 0.07)
+            if n < Art.PuffSize.Length {
+                dc.PushTransform(TranslateTransform(cx * Art.Cell, 0.0))
+                Art.DrawPuff(dc, n, 0.0)
+                dc.Pop()
+            }
+        }
+    }
+
+    static func DrawSmoke(_ dc: DrawingContext!, _ b: Bit!) {
+        var k: Double = b.Age / b.Life
+        var x: Double = round2((b.X + sin(b.Age * 5.0 + Double(b.Kind)) * 2.0) / Art.Cell)
+        var y: Double = round2(b.Y / Art.Cell)
+        var n: Int = b.Kind == 2 ? 1 : k < 0.2 ? 1 : k < 0.55 ? 3 : k < 0.8 ? 2 : 1
+        if n == 3 {
+            Art.Box(dc, Art.SmokeInk[b.Kind], x - 1.0, y, 3.0, 1.0)
+            Art.Box(dc, Art.SmokeInk[b.Kind], x, y - 1.0, 1.0, 3.0)
+            Art.Box(dc, Art.SmokeInk[b.Kind], x - 1.0, y - 1.0, 2.0, 2.0)
+        } else {
+            Art.Box(dc, Art.SmokeInk[b.Kind], x, y, Double(n), Double(n))
+        }
+    }
+
+    static func Line(_ dc: DrawingContext!, _ b: Color, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) {
+        var n: Int = Int(max(abs(x1 - x0), abs(y1 - y0)) / Art.Cell) + 1
+        do {
+            var i: Int = 0
+            while i <= n {
+                Art.Dot(dc, b, x0 + (x1 - x0) * Double(i) / Double(n), y0 + (y1 - y0) * Double(i) / Double(n))
+                i += 1
+            }
+        }
+    }
+    // 头顶冒出一颗心，裂开，两半往两边掉
+    static let BigHeart: [String] = [".hh...hh.", "hwhh.hhhd", "hwhhhhhhd", "hhhhhhhhd", ".hhhhhhd.", "..hhhhd..", "...hhd...", "....d...."]
+    static let Crack: [Int] = [4, 5, 4, 5, 4, 3, 4, 5]
+    static let HeartDark: Color = Art.B("#B8385A")
+    static let HeartLight: Color = Art.B("#FFC2CF")
+
+    static func DrawBroken(_ dc: DrawingContext!, _ p: Pet!) {
+        var t: Double = p.Broke
+        var low: Double = p.Hat >= 0 ? -31.0 : p.Phones > 0.0 ? -24.0 : -20.0
+        if t < 0.08 {
+            Art.Map(dc, Art.HeartMap, 0.0, (low - 4.0) * Art.Cell, 0, false)
+            return
+        }
+        var apart: Double = t < 0.5 ? 0.0 : t < 0.8 ? 1.0 : 1.0 + (t - 0.8) * 9.0
+        var fall: Double = t < 0.8 ? 0.0 : (t - 0.8) * (t - 0.8) * 60.0
+        var y0: Double = low - 8.0 - (t < 0.16 ? 1.0 : 0.0)
+        var shake: Double = t > 0.4 && t < 0.8 ? Double(Int(t * 20.0) % 2) : 0.0
+        if y0 + fall > -7.0 {
+            return
+        }
+        do {
+            var r: Int = 0
+            while r < 8 {
+                do {
+                    var c: Int = 0
+                    while c < 9 {
+                        var ch: UInt16 = Art.BigHeart[r][c]
+                        if ch == chr(".") {
+                            c += 1
+                            continue
+                        }
+                        var side: Int = c < Art.Crack[r] ? -1 : 1
+                        Art.Box(dc, ch == chr("h") ? Art.Pal[chr("h")]! : ch == chr("w") ? Art.HeartLight : Art.HeartDark, round2(Double(c - 4) + (side < 0 ? -apart : apart - (t < 0.8 ? 1.0 : 0.0)) + shake), round2(y0 + Double(r) + fall), 1.0, 1.0)
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+
+    static func DrawTwig(_ dc: DrawingContext!, _ p: Pet!) {
+        var a: Double = p.TwigTurn * Double.pi / 180.0
+        Art.Line(dc, Art.Twig, Double(p.BedSide) * p.TwigX, p.TwigY, Double(p.BedSide) * (p.TwigX + cos(a) * p.Twig), p.TwigY - sin(a) * p.Twig)
+        if !p.AtMouth {
+            Art.DrawMallow(dc, p, round2(Double(p.BedSide) * (p.TwigX + cos(a) * p.Twig) / Art.Cell), round2((p.TwigY - sin(a) * p.Twig) / Art.Cell))   // 连棉花糖一起丢
+        }
+    }
+    static let Mallows: [[String]] = [["#w...", "#....", "#....", "#w..."], ["###w.", "##w..", "##w..", "###w."], ["#####", "#####", "#####", "#####"]]
+
+    static func DrawMallow(_ dc: DrawingContext!, _ p: Pet!, _ cx: Double, _ cy: Double) {
+        if p.Bites == 0 {
+            return
+        }
+        var m: [String] = Art.Mallows[p.Bites - 1]
+        var left: Double = cx - 2.0
+        var edge: Color = p.Roast > 3.4 ? Art.CharEdge : Art.ToastEdge
+        do {
+            var pass: Int = 0
+            while pass < 2 {
+                do {
+                    var r: Int = 0
+                    while r < 4 {
+                        do {
+                            var c: Int = 0
+                            while c < 5 {
+                                var ch: UInt16 = m[r][p.BedSide > 0 ? 4 - c : c]   // 从靠身子那边咬掉
+                                if ch == chr(".") {
+                                    c += 1
+                                    continue
+                                }
+                                if pass == 0 {
+                                    Art.Box(dc, edge, left + Double(c) - 1.0, cy - 2.0 + Double(r), 3.0, 1.0)
+                                    Art.Box(dc, edge, left + Double(c), cy - 3.0 + Double(r), 1.0, 3.0)
+                                    c += 1
+                                    continue
+                                }
+                                var heat: Double = p.Roast + (p.Flip ? 1.5 - Double(r) : Double(r) - 1.5) * (p.Roast < 0.3 ? 0.0 : p.Flip ? 0.15 : 0.35)
+                                var t: Int = max(0, min(4, Int(floor(heat))))
+                                Art.Box(dc, Art.Toast[ch == chr("w") ? 0 : c == (p.BedSide > 0 ? 4 : 0) ? t + 1 : t], left + Double(c), cy - 2.0 + Double(r), 1.0, 1.0)
+                                c += 1
+                            }
+                        }
+                        r += 1
+                    }
+                }
+                pass += 1
+            }
+        }
+    }
+
+    // 树枝和上面的棉花糖。朝火那面先变色，翻过来再烤另一面
+    static func DrawStick(_ dc: DrawingContext!, _ p: Pet!) {
+        var s: Int = p.BedSide
+        var cx: Double = round2(Double(s) * p.TipX / Art.Cell)
+        var cy: Double = round2(p.TipY / Art.Cell)
+        Art.Line(dc, Art.Twig, Double(s * 20), Art.Hold(p), Double(s) * (p.TipX + 8.0), p.TipY - 2.0)
+        Art.DrawMallow(dc, p, cx, cy)
+        if p.Ablaze {
+            var m: [String] = Art.MidFires[Int(p.FireT * 9.0) % 2]
+            Art.Sprite1(dc, m, cx - 2.0, cy - 2.0 - Double(m.Length))
+            Art.Box(dc, Art.Flame[chr("o")]!, cx - 3.0, cy - 3.0, 1.0, 2.0)
+            Art.Box(dc, Art.Flame[chr("o")]!, cx + 3.0, cy - 2.0, 1.0, 2.0)
+        }
     }
     // ---------- 钓鱼 ----------
     static let Pond: [Color] = [Art.B("#CFE8FA"), Art.B("#5FA8DC"), Art.B("#3F86C2"), Art.B("#8CC4EC")]   // 边上的亮线、水、深水、水纹
@@ -1452,7 +1983,7 @@ enum Art {
         if s.ArmL != nil && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0.0 && p.BedSide > 0) {
             Art.Moved(dc, s.ArmL, tuck, Art.Q(-p.ArmL * 12.0))
         }
-        if s.ArmR != nil && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0.0 && p.BedSide < 0) {
+        if s.ArmR != nil && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0.0 && p.BedSide < 0) {
             Art.Moved(dc, s.ArmR, -tuck, Art.Q(-p.ArmR * 12.0))   // 拍的那只手画在照片前面
         }
         var t: Rect = s.Body.Box

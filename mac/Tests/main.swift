@@ -57,6 +57,28 @@ func actions() {
     for seed in 1...6 { p = fresh(seed); p.Caught = { caught.append($0) }; p.Do("fish"); run(p, 5); check(p.Rod == 1, "没拿出鱼竿"); check(run(p, 200, until: { p.Rod == 0 }), "没收竿") }
     check(caught.count >= 8, "只钓到 \(caught.count) 条")
 
+    // 烤棉花糖：两种结局，最后火堆收走
+    for burn in 0...1 {
+        for seed in 1...3 {
+            p = fresh(seed); p.Burn = burn; p.Do("roast"); var broke = false, bites = 9
+            check(run(p, 10, until: { p.Fire >= 1 }), "火没点着")
+            check(run(p, 40, until: { p.Logs == 0 && p.Out < 0 }, each: { broke = broke || p.Broke >= 0; bites = min(bites, p.Stick > 0 || p.AtMouth ? p.Bites : bites) }), "火堆没收走")
+            check(broke == (burn == 1) && bites == (burn == 1 ? 3 : 1) && !p.Ablaze && p.Twig == 0, "烤棉花糖的结局不对 \(burn) \(broke) \(bites)")
+        }
+    }
+    p = fresh(2); p.Do("roast"); run(p, 8); p.Grab(); run(p, 0.1); check(p.Logs == 0 && p.Fire == 0 && !p.Bits.contains { $0.Ember || $0.Smoke }, "抓起来火堆还在"); p.Drop(0, 0); run(p, 3)
+
+    // 看书：两本书各从自己的第一课学到最后一课，中间的东西不重复，最后椅子收走
+    for book in 0...1 {
+        p = fresh(3); p.Subject = book; p.Do("read"); var seen: [Int] = [], dent = 0.0
+        check(run(p, 5, until: { p.Chair }), "椅子没出来")
+        check(run(p, 100, until: { !p.Chair }, each: { dent = max(dent, p.Dent); for b in p.Bits where b.Bubble && b.Age < 0.02 { seen.append(b.Kind) } }), "书没看完")
+        if seen.first == Pet.Ask { seen.removeFirst() }           // 书拿反了
+        check(seen.count == 12 && Set(seen).count == 12 && seen.first == (book == 0 ? Pet.OneOne : Pet.Bug) && seen.last == (book == 0 ? Pet.Two : Pet.Restart), "看书冒的气泡不对 \(seen)")
+        check(dent > 1 && p.Lens == 0 && p.Book == 0 && !p.Paw && p.Hop == 0, "看完书没收拾好")
+    }
+    p = fresh(2); p.Do("read"); run(p, 20); p.Poke(); run(p, 0.1); check(!p.Chair && p.Book == 0 && p.Lens == 0 && !p.Bits.contains { $0.Bubble }, "戳了椅子还在")
+
     // 听歌：放歌就戴耳机，停了就摘
     p = fresh(3); p.Music = true; check(run(p, 70, until: { p.Phones == 1 && p.Grooving }), "没戴耳机")
     p.Music = false; check(run(p, 70, until: { p.Phones == 0 }), "没摘耳机")
@@ -128,13 +150,13 @@ func actions() {
 
 /// 随机折腾 20 分钟（模拟时间），看会不会卡死或跑飞。
 func soak(_ seed: Int) {
-    let r = Random(seed &* 977), p = world(seed, seed % 2 == 0 ? one : two), what = ["snow", "walk", "climb", "cross", "clock", "skate", "jump", "sleep", "wave", "listen", "code", "fish", "news"]
+    let r = Random(seed &* 977), p = world(seed, seed % 2 == 0 ? one : two), what = ["snow", "walk", "climb", "cross", "clock", "skate", "jump", "sleep", "wave", "listen", "code", "fish", "news", "roast", "read"]
     if seed % 3 == 0 { p.SetPlatforms([plat(Plat.Dock, 226, 1286, 855, 918)] + p.Plats) }
     var quiet = 0.0, seen = p.done, ids = 100
     for i in 0..<(60 * 1200) {
         p.Beat += dt / 0.6; p.Update(dt)
         if i % 60 == 0 {
-            let nums: [Double] = [p.X, p.Y, p.VX, p.VY, p.ArmL, p.ArmR, p.Sink, p.Crouch, p.PomX, p.Tilt, p.Lie, p.Cover, p.HatDown, p.CatchX, p.CatchY]
+            let nums: [Double] = [p.X, p.Y, p.VX, p.VY, p.ArmL, p.ArmR, p.Sink, p.Crouch, p.PomX, p.Tilt, p.Lie, p.Cover, p.HatDown, p.CatchX, p.CatchY, p.Hop, p.TipX, p.TipY, p.LensX, p.LensY]
             let ok = nums.allSatisfy(\.isFinite) && p.X >= 0 && p.X <= now.last!.R && p.Y <= now.last!.Floor + 1 && abs(p.Crouch) < 40 && p.Bits.count < 200
             check(ok, "种子 \(seed) 第 \(i / 60) 秒：状态异常 \(nums)"); if !ok { return }
         }
@@ -187,6 +209,11 @@ func sheet(_ out: String) throws {
     for s in 1...30 { p = fresh(s, 1); p.Do("code"); if run(p, 40, until: { p.LapShow == 2 }) { run(p, 0.6); snap("失败", p); break } }
     p = fresh(2); p.Do("fish"); when("甩竿", p) { p.Line == 1 && p.BobY < -40 }; when("等鱼", p, plus: 0.8) { p.Pool == 1 }; when("拉扯", p, plus: 0.6) { p.Strain }; when("出水", p, plus: 0.3) { p.Catch != nil }; when("举起来", p, plus: 0.5) { p.Shine > 0 }; when("收进口袋", p, 20) { p.Tuck != 0 && p.CatchSize < 0.6 }
     for s in 1...60 { p = fresh(s); p.Do("fish"); if run(p, 90, until: { p.Speechless > 0.9 }) { snap("钓到垃圾", p); when("扔掉", p, 5, plus: 0.2) { !p.Litters.isEmpty }; break } }
+    p = fresh(2); p.Burn = 0; p.Do("roast"); when("烤棉花糖", p, plus: 2) { p.Stick > 0 }; when("抽树枝", p) { p.Twig > 0 && p.TwigX > 40 }; when("咬一口", p, plus: 0.4) { p.AtMouth && p.Bites == 2 }
+    p = fresh(2); p.Burn = 1; p.Do("roast"); when("烤着了", p, plus: 0.5) { p.Ablaze }; when("心碎", p) { p.Broke > 0.6 }
+    p = fresh(2); p.Subject = 0; p.Do("read"); when("坐下", p) { p.Dent > 3 }; when("掏眼镜", p, plus: 0.6) { p.Pocket }; when("眼镜掉了", p, plus: 0.3) { p.LensY > 8 && !p.Pocket }
+    for (kind, name) in [(Pet.OneOne, "数学书"), (Pet.Muddle, "晕了"), (Pet.Bulb, "想通了"), (Pet.Two, "等于二")] { when(name, p, plus: 1) { p.Bits.contains { $0.Bubble && $0.Kind == kind } } }
+    p = fresh(4); p.Subject = 1; p.Do("read"); when("编程书", p, plus: 1) { p.Bits.contains { $0.Bubble && $0.Kind > Pet.Restart && $0.Kind < Pet.Symbols } }
     p = fresh(3); p.Do("listen"); when("戴耳机", p) { p.Phones > 0.4 }; when("听歌", p, plus: 1.7) { p.Grooving }
     p = fresh(4); p.Do("skate"); when("滑雪橇", p) { abs(p.VX) > 200 }; when("撞墙", p, plus: 0.3) { p.Dizzy }; when("冒星星", p, plus: 0.5) { p.Stars }
     p = fresh(5); var t = 0.0; run(p, 2, each: { t += dt; p.CursorX = p.X + 14 * sin(t * 12); p.CursorY = p.Y - 34 }); snap("抚摸", p)
