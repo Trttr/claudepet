@@ -1461,7 +1461,7 @@ class Pet
             if (unread[b].Count == 0) for (int i = Coding ? Bug + 2 : 2; i < (Coding ? Symbols : Bug); i++) if (!all.Contains(i)) unread[b].Insert(rnd.Next(unread[b].Count + 1), i);
             all.Add(unread[b][0]); unread[b].RemoveAt(0);
         }
-        all.AddRange(new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two });
+        foreach (int k in new[] { Muddle, Ask, Aha, Bulb, Coding ? Restart : Two }) all.Add(k);
         return all;
     }
     void Learn(int side, int kind, double life) { Bits.Add(new Bit { Bubble = true, Kind = kind, X = side * 52, Y = -58, VX = side, VY = -4.5, Life = life }); }

@@ -2468,7 +2468,9 @@ class Pet: Obj {
             all.Add(self.unread[b][0])
             self.unread[b].RemoveAt(0)
         }
-        all.AddRange([Pet.Muddle, Pet.Ask, Pet.Aha, Pet.Bulb, self.Coding ? Pet.Restart : Pet.Two])
+        for k in [Pet.Muddle, Pet.Ask, Pet.Aha, Pet.Bulb, self.Coding ? Pet.Restart : Pet.Two] {
+            all.Add(k)
+        }
         return all
     }
 
