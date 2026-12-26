@@ -17,8 +17,8 @@ SKIP = {
 PATCH = {
     'Fishes.cs': [
         ('            var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#" + s.Substring(1))); b.Freeze();\n            f.Ink[s[0]] = b;', '            f.Ink[s[0]] = Art.B("#" + s.Substring(1));'),
-        ('    static Fish()\n    {\n        foreach (var f in All)\n        {\n            f.Junk = f.Name == "靴子" || f.Name == "空罐头" || f.Name == "水草";\n            f.Rare = f.Name == "黄金鱼" || f.Name == "腔棘鱼" || f.Name == "鲸鲨";\n        }\n    }\n', ''),
-        ('Heavy = heavy, Map = map };', 'Heavy = heavy, Map = map };\n        f.Junk = name == "靴子" || name == "空罐头" || name == "水草";\n        f.Rare = name == "黄金鱼" || name == "腔棘鱼" || name == "鲸鲨";') ],
+        ('    static Fish()\n    {\n        foreach (var f in All)\n        {\n            for (int i = 0; i < Odds.Length; i++) if (Odds[i] == f.Name) f.Odd = i + 1;\n            f.Junk = f.Name == "缺失贴图" || f.Name == "靴子" || f.Name == "空罐头" || f.Name == "水草";\n            f.Rare = f.Name == "黄金鱼" || f.Name == "腔棘鱼" || f.Name == "鲸鲨";\n        }\n    }\n', ''),
+        ('Heavy = heavy, Map = map };', 'Heavy = heavy, Map = map };\n        f.Odd = name == "手绘鱼" ? 1 : name == "斗鸡眼鱼" ? 2 : name == "缺失贴图" ? 3 : 0;\n        f.Junk = f.Odd == 3 || name == "靴子" || name == "空罐头" || name == "水草";\n        f.Rare = name == "黄金鱼" || name == "腔棘鱼" || name == "鲸鲨";') ],
     'Pet.cs': [
         ('    public long Id;\n    public double L, R, Y, Bottom, WinL, WinR;', '    public const long Dock = 4611686018427387904;             // Mac 的 Dock 当成一个特殊的窗口\n    public long Id;\n    public double L, R, Y, Bottom, WinL, WinR;'),
         ('''    // 很晚了：走到时间旁边，把时间拔出来放在胸前，拍一拍给你看，再塞回去，伸个懒腰，示范一下睡觉
@@ -104,6 +104,8 @@ PATCH = {
     'Art.cs': [
         ('new RenderTargetBitmap(LieSize, LieSize, 96, 96, PixelFormats.Pbgra32)', 'new RenderTargetBitmap(LieSize, LieSize)'),
         ('new RenderTargetBitmap(80, 40, 96, 96, PixelFormats.Pbgra32)', 'new RenderTargetBitmap(80, 40)'),
+        ('var k = f.Ink[ch].Color;', 'var k = f.Ink[ch];'),
+        ('((SolidColorBrush)Candy[n]).Color', 'Candy[n]'),
         ('text -= Length(line++) + 1;', '{ text -= Length(line) + 1; line++; }') ],
     'Words.cs': [
         ('CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh" : "en"', 'Mac.Language()'),
@@ -126,7 +128,8 @@ PATCH = {
         ('new[] { "版本", Updates.Show(Updates.Mine),', 'new[] { "版本", Updates.Show(Updates.Mine) + " Mac",') ],
     'Book.cs': [
         ('string day = e.First.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture)', 'string day = e.Day'),
-        ('f.Ink[ch].Color', 'f.Ink[ch]'),
+        ('var k = f.Ink[ch].Color; return Color.FromArgb(k.R, k.G, k.B);', 'return f.Ink[ch];'),
+        ('var k = Art.Sugar(n); return Color.FromArgb(k.R, k.G, k.B);', 'return Art.Sugar(n);'),
         ('{ string[] s; return all.TryGetValue(f.Name, out s) ? s[Words.Lang == "en" ? 1 : 0] : ""; }', '{ return all.ContainsKey(f.Name) ? all[f.Name][Words.Lang == "en" ? 1 : 0] : ""; }'),
         ('{ string[] s; return all.TryGetValue(f.Name, out s) && s.Length > 3 ? s[Words.Lang == "en" ? 3 : 2] : ""; }', '{ return all.ContainsKey(f.Name) && all[f.Name].Length > 3 ? all[f.Name][Words.Lang == "en" ? 3 : 2] : ""; }') ],
     'Log.cs': [
@@ -159,7 +162,7 @@ class PixelWindow { int Wide, High, Scale; double Dpi; string Title; bool Topmos
     Spot Hot(Rectangle r, Action click); bool Over(Rectangle r); bool Down(Rectangle r); void Button(Pix g, string text, int x, int y, int w, int h, bool on, Action click);
     virtual void Grip(Point p); virtual void Released(); void Close(); void DragMove(); }
 class Entry { int Count; string Day; }
-static class Basket { static Entry Of(Fish f); static int Kinds; }
+static class Basket { static Entry Of(Fish f); static Entry Shiny(Fish f); static int Kinds, Shinies; }
 static class Settings { static string Get(string name, string otherwise); static int GetInt(string name, int otherwise); static Color GetColor(string name, Color otherwise); static void Set(string name, string v); static void Set(string name, Color c); }
 static class Updates { static Is Now; static Version? Next; static Version Mine; static string? Said; static string Web; static string Show(Version v); }
 static class Mac { static string Language(); static void Open(string page); static string Two(int n); }

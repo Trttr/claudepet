@@ -1013,6 +1013,10 @@ enum Art {
         if half < 1.0 {
             return
         }
+        if p.Glitch {
+            Art.Missing(dc, cx - half - 1.0, -1.0, Int(half) * 2 + 2, 4, 2)
+            return
+        }
         Art.Box(dc, Art.Pond[0], cx - half, -1.0, half * 2.0, 1.0)
         Art.Box(dc, Art.Pond[1], cx - half - 1.0, 0.0, half * 2.0 + 2.0, 2.0)
         if half > 3.0 {
@@ -1142,6 +1146,10 @@ enum Art {
     // 钓上来的东西：描一圈深边。抱着的时候两只手托在两头
     // 扔出去的杂物，中心在 (0, -20)。整四分之一圈在这里转，剩下的角度由窗口去转
     static func DrawLitter(_ dc: DrawingContext!, _ l: Litter!) {
+        if l.F.Odd == 3 && l.Puff >= 0 {
+            Art.DrawBad(dc, l)
+            return
+        }
         if l.Puff <= 0 {
             Art.DrawJunk(dc, l)
         }
@@ -1200,6 +1208,46 @@ enum Art {
             }
         }
     }
+    // 炫彩：一条条糖果色斜着流过去，明暗跟原来一样，黑的（眼睛、描边）不变
+    static let Candy: [Color] = Art.Sweets()
+
+    static func Sweets() -> [Color] {
+        var hue: [Color] = [Color.FromRgb(242, 112, 143), Color.FromRgb(247, 149, 90), Color.FromRgb(247, 203, 87), Color.FromRgb(134, 214, 138), Color.FromRgb(79, 203, 196), Color.FromRgb(88, 166, 240), Color.FromRgb(142, 134, 240), Color.FromRgb(210, 123, 226)]
+        var deep: Color = Color.FromRgb(58, 42, 120)
+        var all: [Color] = [Color]()
+        do {
+            var i: Int = 0
+            while i < 8 {
+                all.Add(Art.Mix(hue[i], deep, 0.42))
+                all.Add(Art.Mix(hue[i], deep, 0.2))
+                all.Add(Art.Mix(hue[i], hue[i], 0.0))
+                all.Add(Art.Mix(hue[i], Colors.White, 0.38))
+                all.Add(Art.Mix(hue[i], Colors.White, 0.74))
+                i += 1
+            }
+        }
+        return all
+    }
+
+    // 在 Candy 里是第几个，-1 是不变
+    static func Sweet(_ f: Fish!, _ ch: UInt16, _ c: Int, _ r: Int, _ t: Double) -> Int {
+        var k: Color = f.Ink[ch]!
+        var l: Double = (0.299 * Double(k.R) + 0.587 * Double(k.G) + 0.114 * Double(k.B)) / 255.0
+        if l < 0.2 {
+            return -1
+        }
+        var n: Int = l < 0.38 ? 0 : l < 0.55 ? 1 : l < 0.72 ? 2 : l < 0.88 ? 3 : 4
+        return (Int(floor((Double(c) + Double(r) * 0.6 - t * 9.0) / 3.0)) % 8 + 8) % 8 * 5 + n
+    }
+
+    static func Skin(_ f: Fish!, _ ch: UInt16, _ c: Int, _ r: Int, _ t: Double) -> Color {
+        var n: Int = t < 0.0 ? -1 : Art.Sweet(f, ch, c, r, t)
+        return n < 0 ? f.Ink[ch]! : Art.Candy[n]
+    }
+
+    static func Sugar(_ n: Int) -> Color {
+        return Art.Candy[n]
+    }
 
     static func DrawJunk(_ dc: DrawingContext!, _ l: Litter!) {
         var f: Fish! = l.F
@@ -1241,8 +1289,9 @@ enum Art {
                                 if pass == 1 {
                                     Art.Box(dc, f.Ink[ch]!, x, y, 1.0, 1.0)
                                 } else {
-                                    Art.Box(dc, Art.FishEdge, x - 1.0, y, 3.0, 1.0)
-                                    Art.Box(dc, Art.FishEdge, x, y - 1.0, 1.0, 3.0)
+                                    var rim: Color = f.Ink.ContainsKey(chr("!")) ? f.Ink[chr("!")]! : Art.FishEdge
+                                    Art.Box(dc, rim, x - 1.0, y, 3.0, 1.0)
+                                    Art.Box(dc, rim, x, y - 1.0, 1.0, 3.0)
                                 }
                                 c += 1
                             }
@@ -1257,6 +1306,11 @@ enum Art {
 
     static func DrawCatch(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
         var f: Fish! = p.Catch
+        if p.OddT >= 0.0 {
+            Art.DrawOdd(dc, p)
+            return
+        }
+        var rim: Color = f.Ink.ContainsKey(chr("!")) ? f.Ink[chr("!")]! : Art.FishEdge
         var w: Int = max(1, Int(round2(Double(f.Wide) * p.CatchSize * (1.0 + p.CatchFlat))))
         var h: Int = max(1, Int(round2(Double(f.High) * p.CatchSize * (1.0 - p.CatchFlat))))
         var flip: Bool = p.BedSide < 0
@@ -1303,10 +1357,10 @@ enum Art {
                                 var y: Double = round2(p.CatchY / Art.Cell) + Double(b)
                                 var band: Double = Double(c + r) - glint
                                 if pass == 1 {
-                                    Art.Box(dc, band >= 0.0 && band < 2.0 ? Art.White : f.Ink[ch]!, x, y, 1.0, 1.0)
+                                    Art.Box(dc, band >= 0.0 && band < 2.0 ? Art.White : Art.Skin(f, ch, c, r, p.Glow ? p.Breath : -1.0), x, y, 1.0, 1.0)
                                 } else {
-                                    Art.Box(dc, Art.FishEdge, x - 1.0, y, 3.0, 1.0)
-                                    Art.Box(dc, Art.FishEdge, x, y - 1.0, 1.0, 3.0)
+                                    Art.Box(dc, rim, x - 1.0, y, 3.0, 1.0)
+                                    Art.Box(dc, rim, x, y - 1.0, 1.0, 3.0)
                                 }
                                 c += 1
                             }
@@ -1340,6 +1394,178 @@ enum Art {
             Art.DrawRays(dc, p, side, w, h)
         }
     }
+    static let NoTexture: [Color] = [Art.B("#FF00DC"), Art.B("#000000")]
+
+    // 贴图丢了的地方：紫黑格子
+    static func Missing(_ dc: DrawingContext!, _ x: Double, _ y: Double, _ w: Int, _ h: Int, _ cell: Int) {
+        do {
+            var r: Int = 0
+            while r < h {
+                do {
+                    var c: Int = 0
+                    while c < w {
+                        Art.Box(dc, Art.NoTexture[(r / cell + c / cell) % 2], x + Double(c), y + Double(r), Double(min(cell, w - c)), Double(min(cell, h - r)))
+                        c += cell
+                    }
+                }
+                r += cell
+            }
+        }
+    }
+
+    // 地面上坏掉的一块：从落点往两边铺开，过一会儿一格一格恢复，边上的先好
+    static func DrawBad(_ dc: DrawingContext!, _ l: Litter!) {
+        var t: Double = Double(l.Puff) * 0.07
+        var ground: Double = round2(l.Low / Art.Cell) - 10.0
+        var wide: Double = 5.0 + 13.0 * min(1.0, t / 0.3)
+        do {
+            var r: Int = -4
+            while r < 3 {
+                do {
+                    var c: Int = -9
+                    while c < 9 {
+                        var far: Double = abs(Double(c) + 0.5) * 2.0
+                        var dice: Int = (c * 37 + r * 91 + 1000) * 53 % 97   // 每格有自己的随机数
+                        if far > wide || r < 0 && Double(-r * 2) > 9.0 * (1.0 - t / 0.5) + Double((dice % 3) * 2) - far * 0.35 {
+                            c += 1
+                            continue   // 地面以上只有薄薄一层，方块自己塌进去
+                        }
+                        var heal: Double = 1.1 + 2.7 * (0.5 * Double(dice) / 97.0 + 0.5 * (1.0 - far / 18.0))
+                        if t > heal {
+                            c += 1
+                            continue
+                        }
+                        var flip: Int = t > heal - 0.22 ? 1 : 0   // 恢复前闪一下
+                        Art.Box(dc, Art.NoTexture[(r + c + 40 + flip) % 2], Double(c * 2), ground + Double(r * 2), 2.0, 2.0)
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+
+    // 被鼠标拖着走的，和打着转的
+    static func DrawOdd(_ dc: DrawingContext!, _ p: Pet!) {
+        var f: Fish! = p.Catch
+        var w: Int = f.Wide
+        var h: Int = f.High
+        var cx: Double = round2(p.CatchX / Art.Cell)
+        var cy: Double = round2(p.CatchY / Art.Cell)
+        var rim: Color = f.Ink.ContainsKey(chr("!")) ? f.Ink[chr("!")]! : Art.FishEdge
+        if f.Odd == 2 {
+            var a: Double = round2(p.OddA / 15.0) * 15.0 * Double.pi / 180.0
+            var cos: Double = cos(a)
+            var sin: Double = sin(a)
+            var sx: Double = 1.0 + p.CatchFlat
+            var sy: Double = 1.0 - p.CatchFlat
+            var far: Int = w / 2 + 4
+            var side: Int = p.BedSide < 0 ? -1 : 1
+            do {
+                var pass: Int = 0
+                while pass < 2 {
+                    do {
+                        var r: Int = -far
+                        while r <= far {
+                            do {
+                                var c: Int = -far
+                                while c <= far {
+                                    var u: Double = (Double(c) + 0.5) / sx
+                                    var v: Double = (Double(r) + 0.5) / sy
+                                    var i: Int = Int(floor(Double(side) * (cos * u + sin * v) + Double(w) / 2.0))
+                                    var j: Int = Int(floor(cos * v - sin * u + Double(h) / 2.0))
+                                    if i < 0 || i >= w || j < 0 || j >= h || f.Map[j][i] == chr(".") {
+                                        c += 1
+                                        continue
+                                    }
+                                    if pass == 1 {
+                                        Art.Box(dc, Art.Skin(f, f.Map[j][i], i, j, p.Glow ? p.Breath : -1.0), cx + Double(c), cy + Double(r), 1.0, 1.0)
+                                    } else {
+                                        Art.Box(dc, rim, cx + Double(c) - 1.0, cy + Double(r), 3.0, 1.0)
+                                        Art.Box(dc, rim, cx + Double(c), cy + Double(r) - 1.0, 1.0, 3.0)
+                                    }
+                                    c += 1
+                                }
+                            }
+                            r += 1
+                        }
+                    }
+                    pass += 1
+                }
+            }
+            return
+        }
+        do {
+            var pass: Int = 0
+            while pass < 2 {
+                do {
+                    var r: Int = 0
+                    while r < h {
+                        do {
+                            var c: Int = 0
+                            while c < w {
+                                var ch: UInt16 = f.Map[r][c]
+                                if ch == chr(".") {
+                                    c += 1
+                                    continue
+                                }
+                                var x: Double = cx + (p.BedSide < 0 ? Double(-(c - w / 2) - 1) : Double(c - w / 2))
+                                var y: Double = cy + Double(r) - Double(h / 2)
+                                if pass == 1 {
+                                    Art.Box(dc, Art.Skin(f, ch, c, r, p.Glow ? p.Breath : -1.0), x, y, 1.0, 1.0)
+                                } else {
+                                    Art.Box(dc, rim, x - 1.0, y, 3.0, 1.0)
+                                    Art.Box(dc, rim, x, y - 1.0, 1.0, 3.0)
+                                }
+                                c += 1
+                            }
+                        }
+                        r += 1
+                    }
+                }
+                pass += 1
+            }
+        }
+        var l: Double = cx - Double(w / 2) - 2.0
+        var t: Double = cy - Double(h / 2) - 2.0   // 虚线框和鼠标
+        var run: Int = Int(p.Breath * 8.0)
+        var W: Int = w + 4
+        var H: Int = h + 4
+        do {
+            var i: Int = 0
+            while i < W {
+                var on: Bool = (i + run) % 4 < 2
+                Art.Box(dc, on ? Art.FishEdge : Art.White, l + Double(i), t, 1.0, 1.0)
+                Art.Box(dc, on ? Art.White : Art.FishEdge, l + Double(i), t + Double(H) - 1.0, 1.0, 1.0)
+                i += 1
+            }
+        }
+        do {
+            var i: Int = 0
+            while i < H {
+                var on: Bool = (i + run) % 4 < 2
+                Art.Box(dc, on ? Art.White : Art.FishEdge, l, t + Double(i), 1.0, 1.0)
+                Art.Box(dc, on ? Art.FishEdge : Art.White, l + Double(W) - 1.0, t + Double(i), 1.0, 1.0)
+                i += 1
+            }
+        }
+        do {
+            var r: Int = 0
+            while r < Art.Arrow.Length {
+                do {
+                    var c: Int = 0
+                    while c < Art.Arrow[r].Length {
+                        if Art.Arrow[r][c] != chr(".") {
+                            Art.Box(dc, Art.Arrow[r][c] == chr("#") ? Art.FishEdge : Art.White, cx + 2.0 + Double(c), cy + 1.0 + Double(r), 1.0, 1.0)
+                        }
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+    static let Arrow: [String] = ["#......", "##.....", "#o#....", "#oo#...", "#ooo#..", "#oooo#.", "#ooooo#", "#ooo###", "#o#oo#.", "##.#oo#", "....##."]
     // 信周围半圈放射线，长短交替着闪：快看这个
     static let RayInk: Color = Art.B("#F7B928")
 

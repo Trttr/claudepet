@@ -13,8 +13,9 @@ class Litter
     public double Age, Life;            // 落稳多久了，一共多久了
     public const double Stay = 2;
     public const int Puffs = 6;
-    public int Puff { get { return Age < Stay ? -1 : (int)((Age - Stay) / .07); } }       // 消失时那团烟的第几帧，-1 还没开始
-    public bool Gone { get { return Puff >= Puffs || Life > 40; } }
+    // 消失到第几帧，-1 还没开始。一般是一团烟；贴图丢了的那个是弄坏的地面，落地就开始，慢慢才恢复
+    public int Puff { get { return F.Odd == 3 ? (Down ? (int)(Age / .07) : -1) : Age < Stay ? -1 : (int)((Age - Stay) / .07); } }
+    public bool Gone { get { return Puff >= (F.Odd == 3 ? 62 : Puffs) || Life > 40; } }
 
     public int Step { get { int a = (int)Math.Round(Turn / 15) * 15 % 360; return a < 0 ? a + 360 : a; } }      // 每 15 度画一格
     // 中心到最低处有多远（含描边）
@@ -39,6 +40,7 @@ class Fish
     public int Chance;                  // 多常见
     public int Heavy;                   // 0 一拽就上来，1 要使点劲，2 要拉扯半天
     public bool Junk, Rare;
+    public int Odd;                     // 画风古怪的，每种有自己的上岸动画：1 手绘的 2 斗鸡眼 3 贴图丢了
     public int Wide { get { return Map[0].Length; } }
     public int High { get { return Map.Length; } }
 
@@ -149,6 +151,12 @@ class Fish
         F("鲸鲨", 3, 2, "b3E6A86 d2A4A60 wDCEFF7 cEAF2F4 k0C161E",
             "d.......dd...........", "dd.....ddd...........", ".dd...bbbbbbbbbbbb...", "..dbbwbbbbwbbbbwbbbb.", "..dbbbbwbbbbwbbbbbkbb", "..dbwbbbbwbbbbwbbbbbb", ".dd..cccccccccccccdd.", "dd......ddd..ccccccc.", "d........dd.........."),
         F("黄金鱼", 3, 2, "aFFD23A bE09A10 cFFF6B8 k3A2606", Gold),
+        F("手绘鱼", 8, 0, "gB4B4B4 wFFFFFF k000000 rFF0000 !000000",
+            "..........kk........", "k........kkk........", "kk......kkggk.......", "kgk..kkkgggggkkkkk..", ".kgkkggggwggggwwwgk.", ".kggggggggrgrgwkwggk", "..kgggwgggrgrgwwwggk", ".kgkkgggggggggggkkk.", ".kgk.kkggwggggkgkk..", "kgk....kkkgggggkk...", "kk.......kkkkkk.....", ".........kk........."),
+        F("斗鸡眼鱼", 8, 0, "g4FB8B0 d2F8A86 bCFF0EA wFFFFFF k201916 o1F4C52 mC9606F pF08A9A !1F4C52",
+            ".........oooo.......", "gg......owwwwo......", "ggg...ggowwwwooooo..", ".gggggggowwkkowwwwo.", "..ggggggowwkkokkwwo.", "..ggggggggoooookkwwo", ".gggbbbbbbbbggowwwwo", ".gg..bbbbbbbkkoooog.", "gg....bbbbbbbkppkk..", "........bbbbbbppb...", ".........dd...pm....", "..............pp...."),
+        F("缺失贴图", 8, 0, "mFF00DC k000000 !000000",
+            "mmkkmmkkmm", "mmkkmmkkmm", "kkmmkkmmkk", "kkmmkkmmkk", "mmkkmmkkmm", "mmkkmmkkmm", "kkmmkkmmkk", "kkmmkkmmkk", "mmkkmmkkmm", "mmkkmmkkmm"),
         F("靴子", 8, 1, "a8A5A3C b5E3A26 cB98253 k2A2028",
             "ccccc....", "aaaab....", "aaaab....", "aaaab....", "aaaaaaa..", "aaaaaaaab", "baaaaaaab", "kkkkkkkkk"),
         F("空罐头", 7, 0, "aC3CCD8 b7F8B9C cF4F7FA rD8484A yF6E3B0",
@@ -156,11 +164,14 @@ class Fish
         F("水草", 8, 0, "a4FA35E b2E7446 c8CD08A",
             ".a...b..", "ac..ab..", "a...a.b.", "ab..ab.a", ".ab.a.ab", "..abaab.", "...aab..", "..aab...", "..ab....") };
 
+    static readonly string[] Odds = { "手绘鱼", "斗鸡眼鱼", "缺失贴图" };
+
     static Fish()
     {
         foreach (var f in All)
         {
-            f.Junk = f.Name == "靴子" || f.Name == "空罐头" || f.Name == "水草";
+            for (int i = 0; i < Odds.Length; i++) if (Odds[i] == f.Name) f.Odd = i + 1;
+            f.Junk = f.Name == "缺失贴图" || f.Name == "靴子" || f.Name == "空罐头" || f.Name == "水草";
             f.Rare = f.Name == "黄金鱼" || f.Name == "腔棘鱼" || f.Name == "鲸鲨";
         }
     }

@@ -7,44 +7,53 @@ using System.Globalization;
 static class Basket
 {
     public class Entry { public int Count; public DateTime First; }
-    static readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>();
+    static readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>(), shiny = new Dictionary<string, Entry>();       // shiny：其中炫彩的，存在 shiny= 一行里
     static bool loaded;
 
-    static Dictionary<string, Entry> All
+    static void Load()
     {
-        get
+        if (loaded || !Settings.Known) return;                // 还读不到以前的：先记着新钓的，读到了再加在一起
+        loaded = true;
+        Read("fish", all); Read("shiny", shiny);
+    }
+
+    static void Read(string line, Dictionary<string, Entry> to)
+    {
+        foreach (string s in Settings.Get(line, "").Split(','))
         {
-            if (loaded || !Settings.Known) return all;        // 还读不到以前的：先记着新钓的，读到了再加在一起
-            loaded = true;
-            foreach (string s in Settings.Get("fish", "").Split(','))
+            var p = s.Split(':');
+            int n; DateTime d;
+            if (p.Length == 3 && int.TryParse(p[1], out n) && n > 0 && DateTime.TryParseExact(p[2], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
             {
-                var p = s.Split(':');
-                int n; DateTime d;
-                if (p.Length == 3 && int.TryParse(p[1], out n) && n > 0 && DateTime.TryParseExact(p[2], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
-                {
-                    Entry e;
-                    if (!all.TryGetValue(p[0], out e)) all[p[0]] = new Entry { Count = n, First = d };
-                    else { e.Count += n; if (d < e.First) e.First = d; }
-                }
+                Entry e;
+                if (!to.TryGetValue(p[0], out e)) to[p[0]] = new Entry { Count = n, First = d };
+                else { e.Count += n; if (d < e.First) e.First = d; }
             }
-            return all;
         }
     }
 
-    public static Entry Of(Fish f) { Entry e; return All.TryGetValue(f.Name, out e) ? e : null; }
+    public static Entry Of(Fish f) { Entry e; Load(); return all.TryGetValue(f.Name, out e) ? e : null; }
+    public static Entry Shiny(Fish f) { Entry e; Load(); return shiny.TryGetValue(f.Name, out e) ? e : null; }
 
     public static int Kinds { get { int n = 0; foreach (var f in Fish.All) if (Of(f) != null) n++; return n; } }
+    public static int Shinies { get { int n = 0; foreach (var f in Fish.All) if (Shiny(f) != null) n++; return n; } }
 
-    public static void Add(Fish f)
+    public static void Add(Fish f, bool glow)
     {
-        bool whole = All != null && loaded;
-        var e = Of(f);
-        if (e == null) All[f.Name] = e = new Entry { First = DateTime.Today };
+        Load();
+        One("fish", all, f);
+        if (glow) One("shiny", shiny, f);
+    }
+
+    static void One(string line, Dictionary<string, Entry> to, Fish f)
+    {
+        Entry e;
+        if (!to.TryGetValue(f.Name, out e)) to[f.Name] = e = new Entry { First = DateTime.Today };
         if (e.Count < int.MaxValue) e.Count++;
-        if (!whole) return;
+        if (!loaded) return;
         var list = new List<string>();
-        foreach (var p in All) list.Add(p.Key + ":" + p.Value.Count + ":" + p.Value.First.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        Settings.Set("fish", string.Join(",", list));
+        foreach (var p in to) list.Add(p.Key + ":" + p.Value.Count + ":" + p.Value.First.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Settings.Set(line, string.Join(",", list));
     }
 }
 
@@ -169,6 +178,15 @@ static class Notes
         { "黄金鱼", new[] { "通体金色，数量极少。产地和习性均无记录。",
             "Entirely gold and very rare. Its origin and habits are not recorded.",
             "真的有这种鱼吗？", "Does this fish really exist?" } },
+        { "手绘鱼", new[] { "用鼠标手绘而成，线条不齐，颜色没有涂满。比例不准。",
+            "Drawn by hand with a mouse. The lines are uneven and the color does not reach the edges.",
+            "但是甲方说还是第一版好...", "But the client still prefers the first version..." } },
+        { "斗鸡眼鱼", new[] { "两眼视线不一致，游动方向难以预测，常撞上障碍物。舌头不能收回。",
+            "Its eyes point in different directions, so it often swims into things. The tongue stays out.",
+            "鱼居然还有舌头吗？", "Wait, fish have tongues?" } },
+        { "缺失贴图", new[] { "材质文件未能加载，以紫黑格子代替。接触过的地面会暂时变成同样的图案。",
+            "The texture failed to load. Ground that it touches turns into the same squares for a while.",       // 显示时换成乱码
+            "在我电脑上是好的。", "Works on my machine." } },
         { "靴子", new[] { "左脚的。右脚那只还没找到。",
             "A left boot. The right one is still out there." } },
         { "空罐头", new[] { "里面的鱼已经被吃完了。",
@@ -183,9 +201,61 @@ static class Notes
 // 图鉴窗口：钓到过的画出来，没钓到的只有剪影
 class PixelBook : PixelPage
 {
-    const int Across = 6, CellW = 50, CellH = 32;
+    const int Across = 7, CellW = 50, CellH = 32;
     static readonly Color Rim = Pix.C(0x2A2F3D);
+    static readonly Color Gold = Pix.C(0xF7B928);
+    static readonly string[] Star = { "..#..", ".###.", "#####", ".###.", "..#.." };
     int chosen = -1;
+    bool plain;                                               // 选中的那种看原来的颜色
+    static double phase, wait;
+    static bool fuzzy;                                        // 正开着乱码那一页
+
+    // 缺失贴图的名字和介绍：一堆符号和字母一直在变，每个各按各的快慢；问号和感叹号不动，看着像一句话。
+    // 宽窄不一样，所以每个占固定的一格，整行不会晃
+    static readonly string[] Signs = { "#", "@", "%", "&", "*", "$" }, Abc = { "A", "a", "B", "b", "C", "c", "D", "d", "E", "e", "F", "f", "G", "g", "H", "h", "I", "i", "J", "j", "K", "k", "L", "l", "M", "m", "N", "n", "O", "o", "P", "p", "Q", "q", "R", "r", "S", "s", "T", "t", "U", "u", "V", "v", "W", "w", "X", "x", "Y", "y", "Z", "z" };
+    static readonly int[] Called = { 6 }, First = { 7, 9, 5, 7 }, Second = { 5, 8, 7, 5 };
+    static readonly string[] NoMark = { "" }, FirstMarks = { "，", "？", "！？", "……" }, SecondMarks = { "！", "，", "？", "？！！" };
+    // 偶尔有几格停住半秒，露出能看懂的字，马上又碎了：名字每 5 秒一次 ERROR!，介绍里每 7 秒一次 HELP，每次换个地方
+    static readonly string[] Error = { "E", "R", "R", "O", "R", "!" }, Help = { "H", "E", "L", "P" };
+    static readonly int[] HelpAt = { 10, 68, 23, 75 };
+    static string Slip(int at)
+    {
+        double t = phase % 5, u = phase % 7.3;
+        int k = at - 101;
+        if (k >= 0 && k < Error.Length && t > 4.2 + k * .04 && t < 4.95) return Error[k];
+        k = at - HelpAt[(int)(phase / 7.3) % HelpAt.Length];
+        if (k >= 0 && k < Help.Length && u > 2.4 + k * .05 && u < 3.1) return Help[k];
+        return "";
+    }
+
+    static void Garble(Pix g, int[] runs, string[] marks, int from, int x, int y)
+    {
+        int at = from;
+        for (int i = 0; i < runs.Length; i++)
+        {
+            for (int k = 0; k < runs[i]; k++)
+            {
+                at++;
+                double speed = 5 + at * 37 % 11 * 1.9;        // 一秒变几次：5 到 24，挨着的都不一样
+                int step = (int)(phase * speed + at * .37) % 9973, n = at * 131 + step * 197 + step * step % 89 * 7;
+                string one = Slip(at);
+                if (one == "") one = n % 5 < 2 ? Signs[n / 5 % Signs.Length] : Abc[n / 5 % Abc.Length];
+                g.Text(one, Pix.Ink, x + (9 - g.Wide(one)) / 2, y);
+                x += 9;
+            }
+            if (marks[i] != "") g.Text(marks[i], Pix.Ink, x + 1, y);
+            x += marks[i].Length * 12;
+        }
+    }
+
+    // 每过一小会儿往前流一格；一条炫彩都没有就不用重画
+    public static bool Flow(double dt)
+    {
+        wait += dt;
+        if (wait < (fuzzy ? .03 : .12)) return false;
+        phase += wait; wait = 0;
+        return fuzzy || Basket.Shinies > 0;
+    }
 
     public PixelBook(double dpi) : base("图鉴", dpi)
     {
@@ -200,6 +270,8 @@ class PixelBook : PixelPage
         Frame(g);
         string sum = Basket.Kinds + "/" + Fish.All.Length;
         g.Text(sum, Pix.White, Wide - 26 - g.Wide(sum), 3);
+        int stars = Basket.Shinies;
+        if (stars > 0) { int at0 = Wide - 40 - g.Wide(sum) - g.Wide(stars.ToString()); g.Map(Star, Gold, at0 - 7, 7); g.Text(stars.ToString(), Pix.White, at0, 3); }
 
         int look = chosen;
         for (int i = 0; i < Fish.All.Length; i++)
@@ -207,7 +279,7 @@ class PixelBook : PixelPage
             int n = i;
             var r = new Rectangle(6 + i % Across * CellW, 24 + i / Across * CellH, CellW - 2, CellH - 2);
             if (Over(r)) look = i;
-            Hot(r, () => chosen = n);
+            Hot(r, () => { plain = chosen == n && !plain; chosen = n; });
         }
         for (int i = 0; i < Fish.All.Length; i++)
         {
@@ -216,7 +288,9 @@ class PixelBook : PixelPage
             int x = 6 + i % Across * CellW, y = 24 + i / Across * CellH, w = CellW - 2, h = CellH - 2;
             g.Block(i == look ? Pix.Clay : Pix.Edge, x, y, w, h);
             g.Fill(got ? Pix.White : Pix.Card, x + 1, y + 1, w - 2, h - 2);
-            Draw(g, f, got, x + (w - f.Wide * 2) / 2, y + (h - f.High * 2) / 2);
+            bool star = Basket.Shiny(f) != null;
+            Draw(g, f, got, star && !(plain && i == chosen), x + (w - f.Wide * 2) / 2, y + (h - f.High * 2) / 2);
+            if (star) g.Map(Star, Gold, x + w - 7, y + 2);
         }
 
         var one = Fish.All[look];
@@ -224,13 +298,26 @@ class PixelBook : PixelPage
         int at = High - 77;
         g.Block(Pix.Edge, 6, at, Wide - 12, 70);
         g.Fill(Pix.White, 7, at + 1, Wide - 14, 68);
-        g.Text(e == null ? "???" : Words.T(one.Name), e == null ? Pix.Faint : Pix.Ink, 14, at + 6);
+        fuzzy = e != null && one.Odd == 3;
+        if (fuzzy) Garble(g, Called, NoMark, 100, 14, at + 6);
+        else g.Text(e == null ? "???" : Words.T(one.Name), e == null ? Pix.Faint : Pix.Ink, 14, at + 6);
         if (e == null) return;
         string day = e.First.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture), many = "x" + e.Count;
         g.Text(day, Pix.Faint, Wide - 14 - g.Wide(day), at + 6);
-        g.Text(many, Pix.Dark, 112, at + 6);
-        var lines = Wrap(g, Notes.Of(one), Wide - 28);
-        for (int i = 0; i < lines.Count; i++) g.Text(lines[i], Pix.Ink, 14, at + 23 + i * 15);
+        g.Text(many, Pix.Dark, 122, at + 6);
+        var rare = Basket.Shiny(one);
+        if (rare != null)
+        {
+            int x = 130 + g.Wide(many);
+            g.Map(Star, Gold, x, at + 10); g.Text(Words.T("炫彩") + " x" + rare.Count, Pix.Clay, x + 8, at + 6);
+        }
+        var lines = Wrap(g, fuzzy ? "" : Notes.Of(one), Wide - 28);
+        if (fuzzy)
+        {
+            Garble(g, First, FirstMarks, 0, 14, at + 23); Garble(g, Second, SecondMarks, 60, 14, at + 38);
+            lines.Add(""); lines.Add("");
+        }
+        for (int i = 0; i < lines.Count; i++) if (lines[i] != "") g.Text(lines[i], Pix.Ink, 14, at + 23 + i * 15);
         Small(Notes.Joke(one), Pix.Faint, 14, at + 25 + lines.Count * 15);
     }
 
@@ -257,8 +344,9 @@ class PixelBook : PixelPage
         return lines;
     }
 
-    static void Draw(Pix g, Fish f, bool got, int x, int y)
+    static void Draw(Pix g, Fish f, bool got, bool glow, int x, int y)
     {
+        var rim = f.Ink.ContainsKey('!') ? Dye(f, '!') : Rim;
         for (int pass = got ? 0 : 1; pass < 2; pass++)
             for (int r = 0; r < f.High; r++)
                 for (int c = 0; c < f.Wide; c++)
@@ -266,9 +354,12 @@ class PixelBook : PixelPage
                     char ch = f.Map[r][c];
                     if (ch == '.') continue;
                     int px = x + c * 2, py = y + r * 2;
-                    if (pass == 0) { g.Fill(Rim, px - 1, py, 4, 2); g.Fill(Rim, px, py - 1, 2, 4); continue; }
-                    var k = f.Ink[ch].Color;
-                    g.Fill(got ? Color.FromArgb(k.R, k.G, k.B) : Pix.Edge, px, py, 2, 2);
+                    if (pass == 0) { g.Fill(rim, px - 1, py, 4, 2); g.Fill(rim, px, py - 1, 2, 4); continue; }
+                    int n = got && glow ? Art.Sweet(f, ch, c, r, phase) : -1;
+                    g.Fill(!got ? Pix.Edge : n < 0 ? Dye(f, ch) : Sugar(n), px, py, 2, 2);
                 }
     }
+
+    static Color Dye(Fish f, char ch) { var k = f.Ink[ch].Color; return Color.FromArgb(k.R, k.G, k.B); }
+    static Color Sugar(int n) { var k = Art.Sugar(n); return Color.FromArgb(k.R, k.G, k.B); }
 }

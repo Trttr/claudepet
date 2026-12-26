@@ -326,6 +326,12 @@ class Pet: Obj {
     var TuckFar: Double = 0
     var TuckX: Double = 0   // 两只手的高度：靠外那只在身子侧面，另一只伸到身前（TuckX 是它在哪，大于 12 就还在原来那边举着）
     static let PoolX: Double = 80.0   // 水面中心离它多远
+    var Wish: Fish! = nil   // 指定下一条钓到什么（试看用）
+    var OddT: Double = -1.0
+    var OddA: Double = 0   // 不是 -1 就是正在演古怪的上岸动画；OddA 转了多少度
+    var Glow: Bool = false   // 这一条是炫彩的
+    var GlowChance: Double = 0.01
+    var Glitch: Bool = false   // 水面也坏掉了
     var reeling: Bool = false
     var tBoth: Double = 0
     var fishIn: Double = 240.0
@@ -577,6 +583,8 @@ class Pet: Obj {
         self.Idea = -1.0; self.Thought = -1.0
         self.ToeUp = 0; self.Toe = 0
         self.LapShow = 0
+        self.OddT = -1.0
+        self.Glow = false; self.Glitch = false
         self.Pool = 0.0; self.Rod = 0.0; self.tBoth = 0.0; self.Both = 0.0
         self.Line = 0
         self.Catch = nil
@@ -827,6 +835,15 @@ class Pet: Obj {
             return
         }
         l.Y = land - l.Low
+        if l.F.Odd == 3 {
+            l.VY = 0.0; l.VX = 0.0
+            l.Turn = 0.0; l.Spin = 0.0
+            l.Skip = 0
+            l.Down = true
+            l.Y = land - l.Low
+            l.Support = best != nil ? best.Id : 0
+            return
+        }
         l.VX *= 0.6
         if l.VY > 130.0 {
             l.VY = -min(230.0, l.VY * 0.34)
@@ -3352,14 +3369,19 @@ class Pet: Obj {
             var i: Int = 2 + self.rnd.Next(2)
             while i > 0 {
                 try self.Cast(s)
-                var f: Fish! = self.Pick()
+                var f: Fish! = self.Wish != nil ? self.Wish : self.Pick()
+                self.Glow = self.rnd.NextDouble() < self.GlowChance
                 try self.Nibble(s)
                 if f.Heavy == 2 && self.rnd.Next(4) == 0 {
                     try self.Lost(s)
                     i -= 1
                     continue
                 }
-                try self.Land(s, f)
+                if f.Odd > 0 {
+                    try self.LandOdd(s, f)
+                } else {
+                    try self.Land(s, f)
+                }
                 try self.Show(s, f)
                 i -= 1
             }
@@ -3617,23 +3639,253 @@ class Pet: Obj {
         self.Nod = 0.0
     }
 
+    // 从一处飞到另一处，中途拱起 hump
+    func Fly(_ x: Double, _ y: Double, _ hump: Double, _ secs: Double) throws {
+        var fx: Double = self.CatchX
+        var fy: Double = self.CatchY
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                var k: Double = t / secs
+                self.CatchX = fx + (x - fx) * k
+                self.CatchY = fy + (y - fy) * k - sin(Double.pi * k) * hump
+                self.Follow()
+                try tick()
+                t += self.dt
+            }
+        }
+        self.CatchX = x
+        self.CatchY = y
+    }
+
+    // 眼睛和脸都跟着它转；往上看的时候帽檐抬起来，不挡眼睛
+    func Follow() {
+        self.gazeX = max(-1.0, min(1.0, self.CatchX / 34.0))
+        self.gazeY = max(-1.0, min(1.0, (self.CatchY + 30.0) / 22.0))
+        if self.gazeX == 0.0 && self.gazeY == 0.0 {
+            self.gazeY = 0.01
+        }
+        self.tTurn = self.gazeX
+        self.hatTip = self.gazeY < -0.3 ? 4.4 : 0.0
+    }
+
+    // 古怪的东西各有各的上法，最后都抱在怀里
+    func LandOdd(_ s: Int, _ f: Fish!) throws {
+        var low: Double = Double(f.Wide)
+        var high: Double = Double(min(-18 + f.High, -f.High))
+        var pool: Double = Double(s) * Pet.PoolX
+        self.CatchTurn = 0
+        self.CatchSize = 1.0
+        self.OddT = -1.0
+        self.OddA = 0.0
+        try self.Pull(s, self.Fight(0), 34.0)
+        self.Splash(pool, 7)
+        self.Catch = f
+        self.Sunk = false
+        self.Line = 0
+        self.tTilt = 0.0
+        self.tEye = 1.3
+        self.CatchX = pool
+        self.CatchY = low
+        self.RodRest = true
+        self.Raise(0.0)
+        if f.Odd == 1 {
+            self.OddT = 0.0
+            self.CatchY = -4.0
+            self.Follow()
+            try self.Wait(0.4)
+            self.tEye = 1.1
+            var px: [Double] = [66.0, 52.0, 60.0, 30.0, -30.0, -24.0]
+            var py: [Double] = [-44.0, -66.0, -58.0, -76.0, -72.0, -60.0]
+            var secs: [Double] = [0.32, 0.24, 0.14, 0.34, 0.5, 0.16]
+            do {
+                var i: Int = 0
+                while i < 6 {
+                    var fx: Double = self.CatchX
+                    var fy: Double = self.CatchY
+                    do {
+                        var t: Double = 0.0
+                        while t < secs[i] {
+                            var k: Double = Pet.Smooth(t / secs[i])
+                            self.CatchX = fx + (Double(s) * px[i] - fx) * k
+                            self.CatchY = fy + (py[i] - fy) * k
+                            self.Follow()
+                            try tick()
+                            t += self.dt
+                        }
+                    }
+                    try self.Wait(i == 2 ? 0.35 : i == 4 ? 0.3 : 0.12)
+                    i += 1
+                }
+            }
+            try self.Fly(0.0, high - 8.0, 0.0, 0.34)
+            try self.Wait(0.25)
+            self.OddT = -1.0   // 松开鼠标
+            try self.Fly(0.0, high, 0.0, 0.08)
+        } else if f.Odd == 2 {
+            self.OddT = 0.0
+            self.Hands(0.5)
+            var top: Double = self.Hat >= 0 ? -58.0 : -44.0
+            var g: Double = 470.0
+            var peak: Double = -106.0
+            var vy: Double = -sqrt(-2.0 * g * peak)
+            var secs: Double = (-vy + sqrt(vy * vy + 2.0 * g * top)) / g
+            do {
+                var t: Double = 0.0
+                while t < secs {
+                    self.CatchX = pool * (1.0 - t / secs)
+                    self.CatchY = vy * t + g * t * t / 2.0
+                    self.OddA = Double(s * 720) * t / secs
+                    if t < 0.3 && self.rnd.Next(4) == 0 {
+                        self.Bits.Add(with(Bit()) { o in o.Dust = true; o.X = self.CatchX; o.Y = self.CatchY + 6.0; o.VX = (self.rnd.NextDouble() - 0.5) * 40.0; o.VY = -20.0; o.G = 260.0; o.Life = 0.6 })
+                    }
+                    self.Follow()
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.OddA = Double(s * 720)
+            self.CatchX = 0.0
+            self.Strain = true
+            self.hatTip = 0.0
+            self.tTurn = 0.0
+            self.Stars = true
+            self.DizzyT = 0.0
+            self.Hands(0.0)
+            do {
+                var t: Double = 0.0
+                while t < 0.1 {
+                    var k: Double = sin(Double.pi * min(1.0, t / 0.1))
+                    self.CatchFlat = 0.35 * k
+                    self.CatchY = top + 6.0 * k
+                    self.Nod = 6.0 * k
+                    self.tSink = 5.0
+                    self.DizzyT += self.dt
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.CatchFlat = 0.0
+            self.tSink = 0.0
+            self.Nod = 2.0
+            self.Hands(0.3)
+            vy = -sqrt(2.0 * g * 24.0)
+            secs = (-vy + sqrt(vy * vy + 2.0 * g * (high - top))) / g
+            do {
+                var t: Double = 0.0
+                while t < secs {
+                    self.DizzyT += self.dt
+                    self.CatchY = top + vy * t + g * t * t / 2.0
+                    self.OddA = Double(s) * (720.0 + 360.0 * t / secs)
+                    if t > 0.12 {
+                        self.Nod = 0.0
+                    }
+                    if t > 0.28 {
+                        self.Strain = false
+                        self.tEye = 1.1
+                    }
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Strain = false
+            self.OddT = -1.0
+            self.OddA = 0.0
+            self.Stars = false
+            self.tSink = 4.0
+        } else {
+            self.Glitch = true
+            var px: [Double] = [80.0, 80.0, 46.0, 78.0, 20.0, 58.0, -40.0, 34.0]
+            var py: [Double] = [-10.0, -34.0, -52.0, -16.0, -76.0, -36.0, -60.0, -50.0]
+            var size: [Double] = [1.0, 1.7, 0.6, 1.0, 2.2, 0.8, 1.4, 1.0]
+            do {
+                var i: Int = 0
+                while i < 8 {
+                    self.CatchX = Double(s) * px[i]
+                    self.CatchY = py[i]
+                    self.CatchSize = size[i]
+                    self.Follow()
+                    try self.Wait(i % 3 == 0 ? 0.26 : 0.13)
+                    self.CatchX = Double(s * 900)
+                    try self.Wait(0.05)
+                    i += 1
+                }
+            }
+            self.CatchSize = 1.0
+            self.Glitch = false
+        }
+        self.hatTip = 0.0
+        self.tSink = 0.0
+        self.OddT = -1.0
+        self.CatchTurn = 0
+        self.CatchX = 0.0
+        self.CatchY = high
+        self.Holding = true
+        self.Caught(f)
+        self.Line = 0
+        self.RodRest = true
+        self.tTilt = 0.0
+        self.tEye = 1.0
+        self.gazeX = 0.0
+        self.gazeY = 1.0
+        self.tTurn = 0.0
+        self.Nod = 2.0
+        if f.Odd == 3 && !self.Glow {
+            self.Holding = false
+            self.CatchX = Double(-s * 36)
+            self.CatchY = -22.0
+            self.gazeX = -Double(s); self.tTurn = self.gazeX
+            self.gazeY = 0.01
+            if s > 0 {
+                self.ArmL = 0.15; self.tArmL = 0.15
+            } else {
+                self.ArmR = 0.15; self.tArmR = 0.15
+            }
+        }
+        try self.Wait(0.12)
+        self.Nod = 0.0
+        try self.Wait(0.3)
+    }
+
     func Show(_ s: Int, _ f: Fish!) throws {
         self.tEye = 1.0
         self.reeling = false
-        if f.Junk {
-            try self.Wait(0.55)
-            self.gazeY = 0.01
-            self.Speechless = 0.0
-            while self.Speechless < 1.75 {
-                try tick()
-                self.Speechless += self.dt
+        if f.Junk && !self.Glow {
+            if f.Odd == 3 {
+                self.hatTip = 2.6
+                self.Baffled = 0.0
+                do {
+                    var t: Double = 0.0
+                    while t < 1.7 {
+                        self.Baffled += self.dt
+                        self.gazeX = t > 0.95 && t < 1.4 ? 0.0 : -Double(s); self.tTurn = self.gazeX
+                        self.gazeY = 0.01
+                        self.tEye = t < 0.4 ? 1.3 : t > 0.6 && t < 0.7 ? 0.15 : 1.0
+                        try tick()
+                        t += self.dt
+                    }
+                }
+                self.Baffled = -1.0
+                self.tEye = 1.0
+                self.hatTip = 0.0
+            } else {
+                try self.Wait(0.55)
             }
-            self.Speechless = -1.0
+            self.gazeY = 0.01
+            if f.Odd != 3 {
+                self.Speechless = 0.0
+                while self.Speechless < 1.75 {
+                    try tick()
+                    self.Speechless += self.dt
+                }
+                self.Speechless = -1.0
+            }
         } else {
             try self.Wait(0.25)
             try self.HoldUp(self.Hat >= 0 ? -30.0 : -32.0)
-            var shown: Double = f.Rare ? 3.0 : f.Heavy == 2 ? 2.3 : 1.7
-            var hops: Int = f.Rare ? 2 : self.rnd.Next(100) < (f.Heavy == 2 ? 60 : 35) ? 1 : 0   // 有时高兴得蹦两下，稀有的一定蹦
+            var shown: Double = f.Rare || self.Glow ? 3.0 : f.Heavy == 2 ? 2.3 : 1.7
+            var hops: Int = f.Rare || self.Glow ? 2 : self.rnd.Next(100) < (f.Heavy == 2 ? 60 : 35) ? 1 : 0   // 有时高兴得蹦两下，稀有的一定蹦
+            self.Rays = self.Glow
             self.Shine = 0.0
             while self.Shine < shown {
                 self.Cheer(self.Shine < 1.75 ? self.Shine - 0.35 : hops > 1 ? self.Shine - 1.75 : 9.0, hops > 0)
@@ -3641,6 +3893,7 @@ class Pet: Obj {
                 self.Shine += self.dt
             }
             self.Hop = 0.0
+            self.Rays = false
             try self.PutAway()
             self.Happy = false
             self.tEye = 1.0

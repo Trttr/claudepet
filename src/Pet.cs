@@ -171,6 +171,11 @@ class Pet
     public bool CatchBack;                          // 快收进去了，画在身子后面
     public double TuckNear, TuckFar, TuckX;         // 两只手的高度：靠外那只在身子侧面，另一只伸到身前（TuckX 是它在哪，大于 12 就还在原来那边举着）
     public const double PoolX = 80;                 // 水面中心离它多远
+    public Fish Wish = null;                          // 指定下一条钓到什么（试看用）
+    public double OddT = -1, OddA;                  // 不是 -1 就是正在演古怪的上岸动画；OddA 转了多少度
+    public bool Glow;                               // 这一条是炫彩的
+    public double GlowChance = .01;
+    public bool Glitch;                             // 水面也坏掉了
     bool reeling;
     double tBoth;
     double fishIn = 240, roastIn = 420;
@@ -316,6 +321,7 @@ class Pet
         Chair = Paw = Pocket = LensOn = BookBack = false; Book = Lens = Dent = Turning = 0; Poof = PageT = Glint = -1;
         Logs = Fire = Stick = Twig = Roast = 0; Broke = -1; Out = -1; Bites = 0; Ablaze = Flip = AtMouth = false;
         Lap = tLap = LapOpen = LapText = LapBar = Stow = 0; Thought = Idea = -1; Toe = ToeUp = 0; LapShow = 0;
+        OddT = -1; Glitch = Glow = false;
         Both = tBoth = Rod = Pool = 0; Line = 0; Catch = null; RodRest = Sunk = Holding = reeling = false; CatchTurn = Flop = 0; CatchSize = 1; Shine = Speechless = -1; Hop = 0; Telling = Wind = Smack = Baffled = -1; CatchFlat = 0; Rays = false; Tuck = 0; CatchBack = false;
     }
 
@@ -479,6 +485,11 @@ class Pet
         double land = best != null ? best.Y : floor;
         if (bottom < land) return;
         l.Y = land - l.Low;
+        if (l.F.Odd == 3)                                     // 贴图丢了：一碰到地就粘住，把那块地也弄坏了
+        {
+            l.VX = l.VY = 0; l.Spin = l.Turn = 0; l.Skip = 0; l.Down = true; l.Y = land - l.Low; l.Support = best != null ? best.Id : 0;
+            return;
+        }
         l.VX *= .6;
         if (l.VY > 130) { l.VY = -Math.Min(230, l.VY * .34); l.Spin *= .55; return; }
         l.VY = 0; l.Spin = 0; l.Skip = 0; l.Down = true; l.Support = best != null ? best.Id : 0;
@@ -1911,10 +1922,12 @@ class Pet
         for (int i = 2 + rnd.Next(2); i > 0; i--)
         {
             foreach (var _ in Cast(s)) yield return 0;
-            var f = Pick();
+            var f = Wish != null ? Wish : Pick();
+            Glow = rnd.NextDouble() < GlowChance;
             foreach (var _ in Nibble(s)) yield return 0;
             if (f.Heavy == 2 && rnd.Next(4) == 0) { foreach (var _ in Lost(s)) yield return 0; continue; }
-            foreach (var _ in Land(s, f)) yield return 0;
+            if (f.Odd > 0) foreach (var _ in LandOdd(s, f)) yield return 0;
+            else foreach (var _ in Land(s, f)) yield return 0;
             foreach (var _ in Show(s, f)) yield return 0;
         }
 
@@ -2053,28 +2066,147 @@ class Pet
         Flop = 0; Nod = 0;
     }
 
+    // 从一处飞到另一处，中途拱起 hump
+    IEnumerable<int> Fly(double x, double y, double hump, double secs)
+    {
+        double fx = CatchX, fy = CatchY;
+        for (double t = 0; t < secs; t += dt)
+        {
+            double k = t / secs;
+            CatchX = fx + (x - fx) * k; CatchY = fy + (y - fy) * k - Math.Sin(Math.PI * k) * hump;
+            Follow();
+            yield return 0;
+        }
+        CatchX = x; CatchY = y;
+    }
+
+    // 眼睛和脸都跟着它转；往上看的时候帽檐抬起来，不挡眼睛
+    void Follow()
+    {
+        gazeX = Math.Max(-1, Math.Min(1, CatchX / 34)); gazeY = Math.Max(-1, Math.Min(1, (CatchY + 30) / 22));
+        if (gazeX == 0 && gazeY == 0) gazeY = .01;
+        tTurn = gazeX; hatTip = gazeY < -.3 ? 4.4 : 0;
+    }
+
+    // 古怪的东西各有各的上法，最后都抱在怀里
+    IEnumerable<int> LandOdd(int s, Fish f)
+    {
+        double low = f.Wide, high = Math.Min(-18 + f.High, -f.High), pool = s * PoolX;
+        CatchTurn = 0; CatchSize = 1; OddT = -1; OddA = 0;
+        foreach (var _ in Pull(s, Fight(0), 34)) yield return 0;
+        Splash(pool, 7);
+        Catch = f; Sunk = false; Line = 0; tTilt = 0; tEye = 1.3; CatchX = pool; CatchY = low;
+        RodRest = true; Raise(0);
+
+        if (f.Odd == 1)                                       // 框选，拖动，手一抖，再拖
+        {
+            OddT = 0; CatchY = -4; Follow();
+            foreach (var _ in Wait(.4)) yield return 0;
+            tEye = 1.1;
+            double[] px = { 66, 52, 60, 30, -30, -24 }, py = { -44, -66, -58, -76, -72, -60 }, secs = { .32, .24, .14, .34, .5, .16 };
+            for (int i = 0; i < 6; i++)
+            {
+                double fx = CatchX, fy = CatchY;
+                for (double t = 0; t < secs[i]; t += dt) { double k = Smooth(t / secs[i]); CatchX = fx + (s * px[i] - fx) * k; CatchY = fy + (py[i] - fy) * k; Follow(); yield return 0; }
+                foreach (var _ in Wait(i == 2 ? .35 : i == 4 ? .3 : .12)) yield return 0;
+            }
+            foreach (var _ in Fly(0, high - 8, 0, .34)) yield return 0;
+            foreach (var _ in Wait(.25)) yield return 0;
+            OddT = -1;                                        // 松开鼠标
+            foreach (var _ in Fly(0, high, 0, .08)) yield return 0;
+        }
+        else if (f.Odd == 2)                                  // 打着转飞过来，一头砸在帽子上，弹起来，掉进手里。两段都是抛物线，重力一样
+        {
+            OddT = 0; Hands(.5);
+            double top = Hat >= 0 ? -58 : -44, g = 470, peak = -106, vy = -Math.Sqrt(-2 * g * peak), secs = (-vy + Math.Sqrt(vy * vy + 2 * g * top)) / g;
+            for (double t = 0; t < secs; t += dt)
+            {
+                CatchX = pool * (1 - t / secs); CatchY = vy * t + g * t * t / 2; OddA = s * 720 * t / secs;
+                if (t < .3 && rnd.Next(4) == 0) Bits.Add(new Bit { Dust = true, X = CatchX, Y = CatchY + 6, VX = (rnd.NextDouble() - .5) * 40, VY = -20, G = 260, Life = .6 });
+                Follow();
+                yield return 0;
+            }
+            OddA = s * 720; CatchX = 0; Strain = true; hatTip = 0; tTurn = 0; Stars = true; DizzyT = 0; Hands(0);
+            for (double t = 0; t < .1; t += dt)               // 撞上：两边都压扁一下
+            {
+                double k = Math.Sin(Math.PI * Math.Min(1, t / .1));
+                CatchFlat = .35 * k; CatchY = top + 6 * k; Nod = 6 * k; tSink = 5; DizzyT += dt;
+                yield return 0;
+            }
+            CatchFlat = 0; tSink = 0; Nod = 2; Hands(.3);
+            vy = -Math.Sqrt(2 * g * 24); secs = (-vy + Math.Sqrt(vy * vy + 2 * g * (high - top))) / g;
+            for (double t = 0; t < secs; t += dt)
+            {
+                DizzyT += dt; CatchY = top + vy * t + g * t * t / 2; OddA = s * (720 + 360 * t / secs);
+                if (t > .12) Nod = 0;
+                if (t > .28) { Strain = false; tEye = 1.1; }
+                yield return 0;
+            }
+            Strain = false; OddT = -1; OddA = 0; Stars = false; tSink = 4;
+        }
+        else                                                  // 贴图丢了：水面先坏掉，它在好几个地方闪来闪去，忽大忽小，突然就在手里了
+        {
+            Glitch = true;
+            double[] px = { 80, 80, 46, 78, 20, 58, -40, 34 }, py = { -10, -34, -52, -16, -76, -36, -60, -50 }, size = { 1, 1.7, .6, 1, 2.2, .8, 1.4, 1 };
+            for (int i = 0; i < 8; i++)
+            {
+                CatchX = s * px[i]; CatchY = py[i]; CatchSize = size[i]; Follow();
+                foreach (var _ in Wait(i % 3 == 0 ? .26 : .13)) yield return 0;
+                CatchX = s * 900;
+                foreach (var _ in Wait(.05)) yield return 0;
+            }
+            CatchSize = 1; Glitch = false;
+        }
+
+        hatTip = 0; tSink = 0;
+        OddT = -1; CatchTurn = 0; CatchX = 0; CatchY = high; Holding = true; Caught(f); Line = 0; RodRest = true; tTilt = 0; tEye = 1;
+        gazeX = 0; gazeY = 1; tTurn = 0; Nod = 2;
+        if (f.Odd == 3 && !Glow)                              // 拿在外边那只手上，不挡脸
+        {
+            Holding = false; CatchX = -s * 36; CatchY = -22; tTurn = gazeX = -s; gazeY = .01;
+            if (s > 0) tArmL = ArmL = .15; else tArmR = ArmR = .15;
+        }
+        foreach (var _ in Wait(.12)) yield return 0;
+        Nod = 0;
+        foreach (var _ in Wait(.3)) yield return 0;
+    }
+
     IEnumerable<int> Show(int s, Fish f)
     {
         tEye = 1; reeling = false;
-        if (f.Junk)                                           // 低头看清是什么，眼睛拉成两条线，额角滑下一滴汗，往身后一扔
+        if (f.Junk && !Glow)                                           // 低头看清是什么，眼睛拉成两条线，额角滑下一滴汗，往身后一扔
         {
-            foreach (var _ in Wait(.55)) yield return 0;
+            if (f.Odd == 3)                                   // 一只手拿着：这是什么东西？不要了
+            {
+                hatTip = 2.6; Baffled = 0;
+                for (double t = 0; t < 1.7; t += dt)
+                {
+                    Baffled += dt; tTurn = gazeX = t > .95 && t < 1.4 ? 0 : -s; gazeY = .01; tEye = t < .4 ? 1.3 : t > .6 && t < .7 ? .15 : 1;
+                    yield return 0;
+                }
+                Baffled = -1; tEye = 1; hatTip = 0;
+            }
+            else foreach (var _ in Wait(.55)) yield return 0;
             gazeY = .01;
-            for (Speechless = 0; Speechless < 1.75; Speechless += dt) yield return 0;
-            Speechless = -1;
+            if (f.Odd != 3)
+            {
+                for (Speechless = 0; Speechless < 1.75; Speechless += dt) yield return 0;
+                Speechless = -1;
+            }
         }
         else
         {
             foreach (var _ in Wait(.25)) yield return 0;
             foreach (var _ in HoldUp(Hat >= 0 ? -30 : -32)) yield return 0;       // 双手举到头顶，亮晶晶
-            double shown = f.Rare ? 3 : f.Heavy == 2 ? 2.3 : 1.7;
-            int hops = f.Rare ? 2 : rnd.Next(100) < (f.Heavy == 2 ? 60 : 35) ? 1 : 0;       // 有时高兴得蹦两下，稀有的一定蹦
+            double shown = f.Rare || Glow ? 3 : f.Heavy == 2 ? 2.3 : 1.7;
+            int hops = f.Rare || Glow ? 2 : rnd.Next(100) < (f.Heavy == 2 ? 60 : 35) ? 1 : 0;       // 有时高兴得蹦两下，稀有的一定蹦
+            Rays = Glow;
             for (Shine = 0; Shine < shown; Shine += dt)
             {
                 Cheer(Shine < 1.75 ? Shine - .35 : hops > 1 ? Shine - 1.75 : 9, hops > 0);
                 yield return 0;
             }
-            Hop = 0;
+            Hop = 0; Rays = false;
             foreach (var _ in PutAway()) yield return 0;
             Happy = false; tEye = 1; gazeX = tTurn = s;
             RodRest = false; Raise(.4);

@@ -2,7 +2,7 @@ import AppKit
 
 /// 把 Pet 接到桌面上：定时推进、摆窗口、处理鼠标。对应 Windows 版的 Program.cs。
 final class Program: NSObject, NSApplicationDelegate {
-    private static let winW = 288.0, winH = 160.0, footY = 136.0, globeW = 64.0, globeH = 60.0, sceneBelow = 4.0, litterW = 40.0
+    private static let winW = 288.0, winH = 160.0, footY = 136.0, globeW = 64.0, globeH = 60.0, sceneBelow = 4.0, litterW = 80.0, litterH = 64.0
     private static let grip = 30.0            // 拎包袱时，手（鼠标）在包袱底部上方多高
     private static let frame = 1.0 / 12       // 像素动画：每秒 12 帧
 
@@ -12,7 +12,7 @@ final class Program: NSObject, NSApplicationDelegate {
     private let snowWin = Overlay(SnowScene.HalfW * 2, SnowScene.Height + sceneBelow, SnowScene.HalfW, SnowScene.Height, order: 0)
     private let globeWin = Overlay(globeW, globeH, globeW / 2, globeH - 4, order: 2)
     private let petWin = Overlay(winW, winH, winW / 2, footY, order: 3)
-    private let litterWins = (0..<Pet.MaxLitter).map { _ in Overlay(litterW, litterW, litterW / 2, litterW, order: 1) }   // 扔掉的杂物，一件一个窗口
+    private let litterWins = (0..<Pet.MaxLitter).map { _ in Overlay(litterW, litterH, litterW / 2, litterH / 2 + 20, order: 1) }   // 扔掉的杂物，一件一个窗口
     private var littered = [Litter?](repeating: nil, count: Pet.MaxLitter), litterLook = [Int](repeating: -1, count: Pet.MaxLitter)
     private var windows: [Overlay] { [snowWin] + litterWins + [globeWin, petWin] }
 
@@ -38,7 +38,7 @@ final class Program: NSObject, NSApplicationDelegate {
         globeWin.paint = { [unowned self] in if pet.Globe != nil { Art.DrawGlobe($0, pet.Globe) } else if pet.CanPack { Art.DrawTouch($0) } }
         for (i, w) in litterWins.enumerated() { w.paint = { [unowned self] in if let l = littered[i] { Art.DrawLitter($0, l) } } }
         pet.Snap = { [unowned self] _ in shoot() }
-        pet.Caught = { [unowned self] f in Basket.Add(f); book?.Redraw() }
+        pet.Caught = { [unowned self] f in Basket.Add(f, pet.Glow); book?.Redraw() }
         loadChoices()
         ear.Start()
 
@@ -97,6 +97,7 @@ final class Program: NSObject, NSApplicationDelegate {
         pet.Music = ear.Music; pet.Beat = ear.Beat; pet.Loud = ear.Loud
         pet.Update(dt)
         placeLitter()
+        if let book, PixelBook.Flow(dt) { book.Redraw() }      // 图鉴里的炫彩慢慢流动
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt
@@ -132,7 +133,7 @@ final class Program: NSObject, NSApplicationDelegate {
         for l in all where !littered.contains(l) { if let i = littered.firstIndex(of: nil) { littered[i] = l; litterLook[i] = -1 } }
         for (i, w) in litterWins.enumerated() {
             let l = littered[i], look = l.map { $0.Step + ($0.Puff + 1) * 360 } ?? -2
-            if let l { w.move((l.X - Self.litterW / 2) * u, (l.Y - Self.litterW / 2) * u) }
+            if let l { w.move((l.X - Self.litterW / 2) * u, (l.Y - Self.litterH / 2) * u) }
             if look != litterLook[i] { w.redraw(angle: max(0, look) % 90) }
             litterLook[i] = look
         }

@@ -3,6 +3,7 @@ name: Mac
 
 on:
   push:
+    branches: ['**']
     paths: [src/**, mac/**, pet.svg, .github/workflows/mac.yml]
   workflow_dispatch:
 
@@ -13,10 +14,16 @@ defaults:
   run:
     working-directory: mac
 
-# The Intel machines have a shorter queue
+# Free Mac machines are scarce, and a job that waits 15 minutes is dropped.
+# So one machine does everything, and several kinds are asked: one that finishes is enough
 jobs:
-  test:
-    runs-on: macos-15-intel
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15-intel, macos-15, macos-latest]
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -24,27 +31,6 @@ jobs:
         run: |
           python3 tools/cs2swift.py ../src Sources/Shared
           git diff --exit-code --stat
-      - name: Actions
-        run: ./test.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pictures
-          path: mac/build/*.png
-
-  update:
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Updating itself
-        run: Tests/update.sh
-
-  build:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
       - run: ./build.sh
       - name: Starts and keeps running
         run: |
@@ -56,9 +42,14 @@ jobs:
           lipo -archs build/BrickPet.app/Contents/MacOS/BrickPet
           codesign --verify --strict build/BrickPet.app
           ditto -c -k --keepParent build/BrickPet.app build/BrickPet-mac.zip
+      - name: Actions
+        run: ./test.sh
+      - name: Updating itself
+        run: Tests/update.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: BrickPet-mac
+          name: BrickPet-mac-${{ matrix.machine }}
           path: |
             mac/build/BrickPet-mac.zip
-            mac/build/screen.png
+            mac/build/*.png

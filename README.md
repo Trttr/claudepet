@@ -64,7 +64,7 @@ The project was formerly named claudepet. The repository and the program file ke
 </tr>
 </table>
 
-**Fish**: catches one of 39 kinds of fish, or a piece of junk. Catches are recorded in the [fish log](#fish-log).
+**Fish**: catches one of 41 kinds of fish, or a piece of junk. Catches are recorded in the [fish log](#fish-log).
 
 <img src="docs/fish.gif" width="840" alt="Fish">
 
@@ -76,9 +76,11 @@ Most of these can also be started from the settings. The pet is hidden while a p
 
 ## Fish log
 
-Right-click the pet and select **Fish log**. It lists the 39 kinds of fish and 3 kinds of junk. Select an entry to see its description, the number caught and the date of the first catch. Kinds that have not been caught are shown as silhouettes.
+Right-click the pet and select **Fish log**. It lists the 41 kinds of fish and 4 kinds of junk. Select an entry to see its description, the number caught and the date of the first catch. Kinds that have not been caught are shown as silhouettes.
 
-<img src="docs/log-en.png" width="620" alt="Fish log">
+Any catch has a 1% chance to be shiny. Shiny catches are marked with a star; select one again to see its normal colors.
+
+<img src="docs/log-en.png" width="720" alt="Fish log">
 
 ## Settings
 
@@ -205,7 +207,7 @@ macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 </tr>
 </table>
 
-**钓鱼**：共有 39 种鱼，也可能钓到杂物。钓到的种类会记入[图鉴](#图鉴)。
+**钓鱼**：共有 41 种鱼，也可能钓到杂物。钓到的种类会记入[图鉴](#图鉴)。
 
 <img src="docs/fish.gif" width="840" alt="钓鱼">
 
@@ -217,9 +219,11 @@ macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 
 ## 图鉴
 
-右键点击宠物，选择**图鉴**。图鉴收录 39 种鱼和 3 种杂物，点击条目可以查看介绍、钓到的数量和首次钓到的日期。尚未钓到的种类显示为剪影。
+右键点击宠物，选择**图鉴**。图鉴收录 41 种鱼和 4 种杂物，点击条目可以查看介绍、钓到的数量和首次钓到的日期。尚未钓到的种类显示为剪影。
 
-<img src="docs/log-zh.png" width="620" alt="图鉴">
+每次钓到的东西都有 1% 的机会是炫彩的。炫彩的种类带有星标，再次点击可以查看原来的颜色。
+
+<img src="docs/log-zh.png" width="720" alt="图鉴">
 
 ## 设置
 

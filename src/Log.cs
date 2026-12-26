@@ -14,6 +14,10 @@ class Log
 
     // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
+        new Log { V = new Version(1, 6, 0), Day = "2026.12.27", Zh = new[] {
+            "新增手绘鱼、斗鸡眼鱼和缺失贴图。", "钓到的东西有 1% 的机会是炫彩的。" }, En = new[] {
+            "New catches: hand-drawn fish, cross-eyed fish and missing texture.", "Catches have a 1% chance to be shiny." },
+            Joke = new[] { "缺失贴图不是 Bug，我们查过了。", "The missing texture is not a bug. We checked." } },
         new Log { V = new Version(1, 5, 0), Day = "2026.12.26", Zh = new[] {
             "新增烤棉花糖。", "新增看书。", "听歌时节拍更准。", "滑雪橇撞墙更流畅。" }, En = new[] {
             "New: roasting marshmallows.", "New: reading.", "Nods more accurately to music.", "Smoother sled crashes." },

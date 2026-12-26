@@ -18,25 +18,33 @@ final class Entry: Obj {
     init(_ n: Int, _ day: String) { Count = n; self.day = day }
 }
 
-/// 鱼篓。和 Windows 版一样存成一行：名字:几条:哪天,……
+/// 鱼篓。和 Windows 版一样存成一行：名字:几条:哪天,……。shiny 是其中炫彩的，另存一行。
 enum Basket {
-    private static var all: [String: Entry] = {
+    private static var all = read("fish"), shiny = read("shiny")
+    private static func read(_ line: String) -> [String: Entry] {
         var r: [String: Entry] = [:]
-        for s in Settings.Get("fish", "").split(separator: ",") {
+        for s in Settings.Get(line, "").split(separator: ",") {
             let p = s.split(separator: ":").map(String.init)
             if p.count == 3, let n = Int(p[1]), n > 0 { r[p[0]] = Entry(n, p[2]) }
         }
         return r
-    }()
+    }
     static func Of(_ f: Fish!) -> Entry! { all[f.Name] }
+    static func Shiny(_ f: Fish!) -> Entry! { shiny[f.Name] }
     static var Kinds: Int { Fish.All.filter { Of($0) != nil }.count }
-    static func Add(_ f: Fish) {
-        if let e = all[f.Name] { e.Count += 1 } else {
+    static var Shinies: Int { Fish.All.filter { Shiny($0) != nil }.count }
+    static func Add(_ f: Fish, _ glow: Bool) {
+        one("fish", &all, f)
+        if glow { one("shiny", &shiny, f) }
+    }
+    private static func one(_ line: String, _ to: inout [String: Entry], _ f: Fish) {
+        if let e = to[f.Name] { e.Count += 1 } else {
             let d = DateFormatter()
             d.locale = Locale(identifier: "en_US_POSIX"); d.dateFormat = "yyyy-MM-dd"
-            all[f.Name] = Entry(1, d.string(from: Date()))
+            to[f.Name] = Entry(1, d.string(from: Date()))
         }
-        Settings.Set("fish", all.keys.sorted().map { "\($0):\(all[$0]!.Count):\(all[$0]!.day)" }.joined(separator: ","))
+        let list = to.keys.sorted().map { "\($0):\(to[$0]!.Count):\(to[$0]!.day)" }
+        Settings.Set(line, list.joined(separator: ","))
     }
 }
 

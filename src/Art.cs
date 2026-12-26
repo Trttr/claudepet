@@ -788,6 +788,7 @@ static class Art
     {
         double cx = Math.Round(p.BedSide * Pet.PoolX / Cell), half = Math.Round(13 * p.Pool);
         if (half < 1) return;
+        if (p.Glitch) { Missing(dc, cx - half - 1, -1, (int)half * 2 + 2, 4, 2); return; }
         Box(dc, Pond[0], cx - half, -1, half * 2, 1);
         Box(dc, Pond[1], cx - half - 1, 0, half * 2 + 2, 2);
         if (half > 3) { Box(dc, Pond[2], cx - half + 1, 2, half * 2 - 2, 1); Box(dc, Pond[3], cx - half + 3, 1, 4, 1); Box(dc, Pond[3], cx + half - 6, 0, 3, 1); }
@@ -870,6 +871,7 @@ static class Art
     // 扔出去的杂物，中心在 (0, -20)。整四分之一圈在这里转，剩下的角度由窗口去转
     public static void DrawLitter(DrawingContext dc, Litter l)
     {
+        if (l.F.Odd == 3 && l.Puff >= 0) { DrawBad(dc, l); return; }
         if (l.Puff <= 0) DrawJunk(dc, l);
         if (l.Puff >= 0) DrawPuff(dc, Math.Min(l.Puff, Litter.Puffs - 1), l.Low / Cell - 10);
     }
@@ -903,6 +905,38 @@ static class Art
             }
     }
 
+    // 炫彩：一条条糖果色斜着流过去，明暗跟原来一样，黑的（眼睛、描边）不变
+    static readonly List<Brush> Candy = Sweets();
+    static List<Brush> Sweets()
+    {
+        var hue = new[] { Color.FromRgb(242, 112, 143), Color.FromRgb(247, 149, 90), Color.FromRgb(247, 203, 87), Color.FromRgb(134, 214, 138), Color.FromRgb(79, 203, 196), Color.FromRgb(88, 166, 240), Color.FromRgb(142, 134, 240), Color.FromRgb(210, 123, 226) };
+        var deep = Color.FromRgb(58, 42, 120);
+        var all = new List<Brush>();
+        for (int i = 0; i < 8; i++)
+        {
+            all.Add(Mix(hue[i], deep, .42)); all.Add(Mix(hue[i], deep, .2)); all.Add(Mix(hue[i], hue[i], 0));
+            all.Add(Mix(hue[i], Colors.White, .38)); all.Add(Mix(hue[i], Colors.White, .74));
+        }
+        return all;
+    }
+
+    // 在 Candy 里是第几个，-1 是不变
+    public static int Sweet(Fish f, char ch, int c, int r, double t)
+    {
+        var k = f.Ink[ch].Color;
+        double l = (.299 * k.R + .587 * k.G + .114 * k.B) / 255;
+        if (l < .2) return -1;
+        int n = l < .38 ? 0 : l < .55 ? 1 : l < .72 ? 2 : l < .88 ? 3 : 4;
+        return ((int)Math.Floor((c + r * .6 - t * 9) / 3) % 8 + 8) % 8 * 5 + n;
+    }
+
+    static Brush Skin(Fish f, char ch, int c, int r, double t)
+    {
+        int n = t < 0 ? -1 : Sweet(f, ch, c, r, t);
+        return n < 0 ? f.Ink[ch] : Candy[n];
+    }
+    public static Color Sugar(int n) { return ((SolidColorBrush)Candy[n]).Color; }
+
     static void DrawJunk(DrawingContext dc, Litter l)
     {
         var f = l.F;
@@ -917,13 +951,15 @@ static class Art
                     for (int i = 0; i < turns; i++) { t = a; a = n - 1 - b; b = t; n = n == h ? w : h; }
                     double x = a - W / 2, y = b - H / 2 - 10;
                     if (pass == 1) Box(dc, f.Ink[ch], x, y, 1, 1);
-                    else { Box(dc, FishEdge, x - 1, y, 3, 1); Box(dc, FishEdge, x, y - 1, 1, 3); }
+                    else { var rim = f.Ink.ContainsKey('!') ? f.Ink['!'] : FishEdge; Box(dc, rim, x - 1, y, 3, 1); Box(dc, rim, x, y - 1, 1, 3); }
                 }
     }
 
     static void DrawCatch(DrawingContext dc, Sprite s, Pet p)
     {
         var f = p.Catch;
+        if (p.OddT >= 0) { DrawOdd(dc, p); return; }
+        var rim = f.Ink.ContainsKey('!') ? f.Ink['!'] : FishEdge;
         int w = Math.Max(1, (int)Math.Round(f.Wide * p.CatchSize * (1 + p.CatchFlat))), h = Math.Max(1, (int)Math.Round(f.High * p.CatchSize * (1 - p.CatchFlat)));
         bool flip = p.BedSide < 0;
         bool water = !p.Holding && Math.Abs(p.CatchX) > Pet.PoolX * .6;
@@ -941,8 +977,8 @@ static class Art
                     for (int i = 0; i < p.CatchTurn; i++) { t = a; a = b; b = -t - 1; }
                     if (flip) a = -a - 1;
                     double x = Math.Round((p.CatchX + side) / Cell) + a, y = Math.Round(p.CatchY / Cell) + b, band = c + r - glint;
-                    if (pass == 1) Box(dc, band >= 0 && band < 2 ? White : f.Ink[ch], x, y, 1, 1);
-                    else { Box(dc, FishEdge, x - 1, y, 3, 1); Box(dc, FishEdge, x, y - 1, 1, 3); }
+                    if (pass == 1) Box(dc, band >= 0 && band < 2 ? White : Skin(f, ch, c, r, p.Glow ? p.Breath : -1), x, y, 1, 1);
+                    else { Box(dc, rim, x - 1, y, 3, 1); Box(dc, rim, x, y - 1, 1, 3); }
                 }
         if (water) dc.Pop();
         if (!p.Holding || p.Tuck != 0) return;
@@ -960,6 +996,74 @@ static class Art
         if (p.Shine >= 0) Sparkle(dc, p, w, h);
         if (p.Rays) DrawRays(dc, p, side, w, h);
     }
+
+    static readonly Brush[] NoTexture = { B("#FF00DC"), B("#000000") };
+
+    // 贴图丢了的地方：紫黑格子
+    static void Missing(DrawingContext dc, double x, double y, int w, int h, int cell)
+    {
+        for (int r = 0; r < h; r += cell) for (int c = 0; c < w; c += cell) Box(dc, NoTexture[(r / cell + c / cell) % 2], x + c, y + r, Math.Min(cell, w - c), Math.Min(cell, h - r));
+    }
+
+    // 地面上坏掉的一块：从落点往两边铺开，过一会儿一格一格恢复，边上的先好
+    static void DrawBad(DrawingContext dc, Litter l)
+    {
+        double t = l.Puff * .07, ground = Math.Round(l.Low / Cell) - 10, wide = 5 + 13 * Math.Min(1, t / .3);
+        for (int r = -4; r < 3; r++)
+            for (int c = -9; c < 9; c++)
+            {
+                double far = Math.Abs(c + .5) * 2;
+                int dice = (c * 37 + r * 91 + 1000) * 53 % 97;                                // 每格有自己的随机数
+                if (far > wide || r < 0 && -r * 2 > 9 * (1 - t / .5) + (dice % 3) * 2 - far * .35) continue;       // 地面以上只有薄薄一层，方块自己塌进去
+                double heal = 1.1 + 2.7 * (.5 * dice / 97 + .5 * (1 - far / 18));
+                if (t > heal) continue;
+                int flip = t > heal - .22 ? 1 : 0;            // 恢复前闪一下
+                Box(dc, NoTexture[(r + c + 40 + flip) % 2], c * 2, ground + r * 2, 2, 2);
+            }
+    }
+
+    // 被鼠标拖着走的，和打着转的
+    static void DrawOdd(DrawingContext dc, Pet p)
+    {
+        var f = p.Catch;
+        int w = f.Wide, h = f.High;
+        double cx = Math.Round(p.CatchX / Cell), cy = Math.Round(p.CatchY / Cell);
+        var rim = f.Ink.ContainsKey('!') ? f.Ink['!'] : FishEdge;
+        if (f.Odd == 2)                                       // 每 15 度一个样子，一格一格找它对着原图的哪里
+        {
+            double a = Math.Round(p.OddA / 15) * 15 * Math.PI / 180, cos = Math.Cos(a), sin = Math.Sin(a), sx = 1 + p.CatchFlat, sy = 1 - p.CatchFlat;
+            int far = w / 2 + 4, side = p.BedSide < 0 ? -1 : 1;
+            for (int pass = 0; pass < 2; pass++)
+                for (int r = -far; r <= far; r++)
+                    for (int c = -far; c <= far; c++)
+                    {
+                        double u = (c + .5) / sx, v = (r + .5) / sy;
+                        int i = (int)Math.Floor(side * (cos * u + sin * v) + w / 2.0), j = (int)Math.Floor(cos * v - sin * u + h / 2.0);
+                        if (i < 0 || i >= w || j < 0 || j >= h || f.Map[j][i] == '.') continue;
+                        if (pass == 1) Box(dc, Skin(f, f.Map[j][i], i, j, p.Glow ? p.Breath : -1), cx + c, cy + r, 1, 1);
+                        else { Box(dc, rim, cx + c - 1, cy + r, 3, 1); Box(dc, rim, cx + c, cy + r - 1, 1, 3); }
+                    }
+            return;
+        }
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < h; r++)
+                for (int c = 0; c < w; c++)
+                {
+                    char ch = f.Map[r][c];
+                    if (ch == '.') continue;
+                    double x = cx + (p.BedSide < 0 ? -(c - w / 2) - 1 : c - w / 2), y = cy + r - h / 2;
+                    if (pass == 1) Box(dc, Skin(f, ch, c, r, p.Glow ? p.Breath : -1), x, y, 1, 1);
+                    else { Box(dc, rim, x - 1, y, 3, 1); Box(dc, rim, x, y - 1, 1, 3); }
+                }
+        double l = cx - w / 2 - 2, t = cy - h / 2 - 2;        // 虚线框和鼠标
+        int run = (int)(p.Breath * 8), W = w + 4, H = h + 4;
+        for (int i = 0; i < W; i++) { bool on = (i + run) % 4 < 2; Box(dc, on ? FishEdge : White, l + i, t, 1, 1); Box(dc, on ? White : FishEdge, l + i, t + H - 1, 1, 1); }
+        for (int i = 0; i < H; i++) { bool on = (i + run) % 4 < 2; Box(dc, on ? White : FishEdge, l, t + i, 1, 1); Box(dc, on ? FishEdge : White, l + W - 1, t + i, 1, 1); }
+        for (int r = 0; r < Arrow.Length; r++)
+            for (int c = 0; c < Arrow[r].Length; c++)
+                if (Arrow[r][c] != '.') Box(dc, Arrow[r][c] == '#' ? FishEdge : White, cx + 2 + c, cy + 1 + r, 1, 1);
+    }
+    static readonly string[] Arrow = { "#......", "##.....", "#o#....", "#oo#...", "#ooo#..", "#oooo#.", "#ooooo#", "#ooo###", "#o#oo#.", "##.#oo#", "....##." };
 
     // 信周围半圈放射线，长短交替着闪：快看这个
     static readonly Brush RayInk = B("#F7B928");

@@ -123,7 +123,7 @@ class Program
     readonly List<Overlay> litterWins = new List<Overlay>();      // 扔掉的杂物，一件一个窗口，用到才开
     readonly Litter[] littered = new Litter[Pet.MaxLitter];
     readonly int[] litterLook = new int[Pet.MaxLitter];
-    const double LitterW = 40;
+    const double LitterW = 80, LitterH = 64;             // 中心在正中间
     const double Grip = 30;                         // 拎包袱时，手（鼠标）在包袱底部上方多高
     readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
     static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(10),      // 系统计时精度约 15.6 毫秒，写 16 只有 39 帧，写 10 能到 60 多
@@ -204,7 +204,7 @@ class Program
         };
         petWin.View.PaintFront = dc => Art.DrawHands(dc, sprite, pet);
         pet.Snap = Shoot;
-        pet.Caught = f => { Basket.Add(f); if (book != null) book.Redraw(); };
+        pet.Caught = f => { Basket.Add(f, pet.Glow); if (book != null) book.Redraw(); };
         LoadChoices();
         ear.Start();
         snowWin.View.Paint = dc => { if (pet.Scene != null) Art.DrawScene(dc, pet.Scene); };
@@ -317,7 +317,7 @@ class Program
         globeWin.Width = GlobeW * k; globeWin.Height = GlobeH * k;
         petWin.Width = WinW * k; petWin.Height = WinH * k;
         snowWin.Width = SnowScene.HalfW * 2 * k; snowWin.Height = (SnowScene.Height + SceneBelow) * k;
-        foreach (var w in litterWins) w.Width = w.Height = LitterW * k;
+        foreach (var w in litterWins) { w.Width = LitterW * k; w.Height = LitterH * k; }
         for (int i = 0; i < litterLook.Length; i++) litterLook[i] = -1;
     }
 
@@ -332,9 +332,9 @@ class Program
             while (litterWins.Count <= free)
             {
                 int n = litterWins.Count;
-                var w = new Overlay(true, new View(LitterW, LitterW, LitterW / 2, LitterW));
+                var w = new Overlay(true, new View(LitterW, LitterH, LitterW / 2, LitterH / 2 + 20));
                 w.View.Paint = dc => { if (littered[n] != null) Art.DrawLitter(dc, littered[n]); };
-                w.Width = w.Height = LitterW * U / dpi;
+                w.Width = LitterW * U / dpi; w.Height = LitterH * U / dpi;
                 w.Owner = snowWin;
                 w.Show();
                 litterWins.Add(w);
@@ -344,7 +344,7 @@ class Program
         {
             var l = littered[i];
             int look = l == null ? -2 : l.Step + (l.Puff + 1) * 360;
-            if (l != null) litterWins[i].MoveTo((l.X - LitterW / 2) * U, (l.Y - LitterW / 2) * U);
+            if (l != null) litterWins[i].MoveTo((l.X - LitterW / 2) * U, (l.Y - LitterH / 2) * U);
             if (look != litterLook[i]) litterWins[i].View.Redraw(px, dpi, Math.Max(0, look) % 90);
             litterLook[i] = look;
         }
@@ -440,6 +440,7 @@ class Program
         pet.Music = ear.Music; pet.Beat = ear.Beat; pet.Loud = ear.Loud;
         pet.Update(dt);
         PlaceLitter();
+        if (book != null && PixelBook.Flow(dt)) book.Redraw();                   // 图鉴里的炫彩慢慢流动
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;

@@ -57,6 +57,16 @@ func actions() {
     for seed in 1...6 { p = fresh(seed); p.Caught = { caught.append($0) }; p.Do("fish"); run(p, 5); check(p.Rod == 1, "没拿出鱼竿"); check(run(p, 200, until: { p.Rod == 0 }), "没收竿") }
     check(caught.count >= 8, "只钓到 \(caught.count) 条")
 
+    // 画风古怪的三种：各自上岸，前两种收进口袋，贴图丢了的扔掉，弄坏的地面会恢复；炫彩的杂物不扔
+    for f in Fish.All where f.Odd > 0 {
+        for glow in [0.0, 1.0] {
+            p = fresh(f.Odd); p.Wish = f; p.GlowChance = glow; var got = 0, tossed = false; p.Caught = { _ in got += 1 }; p.Do("fish")
+            check(run(p, 200, until: { p.Rod == 1 }) && run(p, 200, until: { p.Rod == 0 }, each: { tossed = tossed || !p.Litters.isEmpty }), "\(f.Name) 没收竿")
+            check(got >= 2 && tossed == (f.Odd == 3 && glow == 0) && p.OddT < 0 && !p.Glitch && p.Catch == nil, "\(f.Name) 没演好 \(got) \(tossed)")
+            check(run(p, 8, until: { p.Litters.isEmpty }), "地面没恢复")
+        }
+    }
+
     // 烤棉花糖：两种结局，最后火堆收走
     for burn in 0...1 {
         for seed in 1...3 {
@@ -141,7 +151,7 @@ func actions() {
     }
 
     // 数据：每种鱼都有介绍；看得懂发布说明；哪些算音乐软件
-    check(Fish.All.count == 42 && Fish.All.allSatisfy { Notes.Of($0) != "" }, "鱼的资料不全 \(Fish.All.count)")
+    check(Fish.All.count == 45 && Fish.All.allSatisfy { Notes.Of($0) != "" }, "鱼的资料不全 \(Fish.All.count)")
     let l = Log.Read("- New `fish`\n> Joke\n---\n- 新的鱼\n> 玩笑")
     check(l?.En == ["New fish"] && l?.Zh == ["新的鱼"] && l?.Joke == ["玩笑", "Joke"], "发布说明没读对")
     check(Version("v9.9")! > Updates.Mine && Version("1.4.5")! == Version(1, 4, 5), "版本号比较不对")
@@ -209,6 +219,9 @@ func sheet(_ out: String) throws {
     for s in 1...30 { p = fresh(s, 1); p.Do("code"); if run(p, 40, until: { p.LapShow == 2 }) { run(p, 0.6); snap("失败", p); break } }
     p = fresh(2); p.Do("fish"); when("甩竿", p) { p.Line == 1 && p.BobY < -40 }; when("等鱼", p, plus: 0.8) { p.Pool == 1 }; when("拉扯", p, plus: 0.6) { p.Strain }; when("出水", p, plus: 0.3) { p.Catch != nil }; when("举起来", p, plus: 0.5) { p.Shine > 0 }; when("收进口袋", p, 20) { p.Tuck != 0 && p.CatchSize < 0.6 }
     for s in 1...60 { p = fresh(s); p.Do("fish"); if run(p, 90, until: { p.Speechless > 0.9 }) { snap("钓到垃圾", p); when("扔掉", p, 5, plus: 0.2) { !p.Litters.isEmpty }; break } }
+    for (odd, name) in [(1, "拖上来"), (2, "转着飞"), (3, "忽大忽小")] { p = fresh(3); p.Wish = Fish.All.first { $0.Odd == odd }; p.GlowChance = 0; p.Do("fish"); when(name, p, plus: 0.6) { p.Catch != nil } }
+    when("看不懂", p, plus: 0.8) { p.Baffled > 0 }; when("弄坏了地面", p, plus: 0.5) { p.Litters.contains { $0.Down } }
+    p = fresh(3); p.Wish = Fish.All[4]; p.GlowChance = 1; p.Do("fish"); when("炫彩", p, plus: 0.5) { p.Shine > 0 }
     p = fresh(2); p.Burn = 0; p.Do("roast"); when("烤棉花糖", p, plus: 2) { p.Stick > 0 }; when("抽树枝", p) { p.Twig > 0 && p.TwigX > 40 }; when("咬一口", p, plus: 0.4) { p.AtMouth && p.Bites == 2 }
     p = fresh(2); p.Burn = 1; p.Do("roast"); when("烤着了", p, plus: 0.5) { p.Ablaze }; when("心碎", p) { p.Broke > 0.6 }
     p = fresh(2); p.Subject = 0; p.Do("read"); when("坐下", p) { p.Dent > 3 }; when("掏眼镜", p, plus: 0.6) { p.Pocket }; when("眼镜掉了", p, plus: 0.3) { p.LensY > 8 && !p.Pocket }
@@ -244,14 +257,15 @@ func pages(_ dir: String) throws {
     PixelFont.folder = URL(fileURLWithPath: "Resources")
     Settings.store = UserDefaults(suiteName: "brickpet-tests")!      // 不碰真正的设置
     Settings.store.removePersistentDomain(forName: "brickpet-tests")
-    for f in Fish.All where f.Chance != 5 { Basket.Add(f) }
+    for f in Fish.All where f.Chance != 5 { Basket.Add(f, f.Chance == 8) }
     for lang in ["zh", "en"] {
         Words.Lang = lang
         let my = Choices(), panel = PixelPanel(1, my, sprite), menu = PixelMenu(1, Point(0, 0), {}, {}, {}, {})
         menu.Unfolded = true
         var shots: [BitmapSource] = []
         for t in 0..<4 { panel.Tab = t; shots.append(panel.Picture()) }
-        shots += [menu.Picture(), PixelBook(1).Picture(), PixelLog(1).Picture()]
+        let garbled = PixelBook(1); garbled.chosen = Fish.All.firstIndex { $0.Odd == 3 }!
+        shots += [menu.Picture(), PixelBook(1).Picture(), garbled.Picture(), PixelLog(1).Picture()]
         let k = 1, w = shots.map { $0.PixelWidth + 8 }.reduce(0, +) * k, h = (shots.map(\.PixelHeight).max()! + 8) * k
         let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.setFillColor(CGColor(gray: 0.6, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.interpolationQuality = .none
