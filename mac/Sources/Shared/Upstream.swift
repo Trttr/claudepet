@@ -1,0 +1,4 @@
+// 由 tools/cs2swift.py 生成：对应 claudepet 的哪个版本
+let upstreamVersion = Version(1, 4, 5)
+// 核对更新用的公钥
+let upstreamKey = "<RSAKeyValue><Modulus>y3jTe6PWcb5HTuxDneFQOyYgaWfsdCrOLQ7i3aZfm2Oy0wEw/9qoDH+/8fHSLdl0WOo2jgNh4Scp3z9w8Btz/c2Cy1lJXWH7+pKZcBdLixQ41mjxpGC/Tps28cN/m1AEUFRe7n2yHTL3WMJqpsajv/js5yVm19mSFCqZ4fHSRSA1GeJc0bSCcZsq8VaVStVb+QldStpqFfTsyzJBcHMpXd+5203RaZxUUoSUJ3m62qbnu+j4f1cZAXAryYDBqA1tIK+leg+Ldzrzf7WKcB1CDwfMRYfyNaay/JxeAFxyJ5EnOnBrN8CqGZVYKO7Lxr/H+dbT2StZ8AFZ0OYDRTWVz5+3hslGYmdUdeht6nVVWefOF7oh9VA4FeLfvB7qj8oMOH09/Yj11GzSlWCd7yppkC6a9XD2JXj+NApJtGXPfhqYss7LEpy30GOTu64/uUyDJnydr7L4mGURvsxNQ30FJQGpiAk/qnsptPm8xmutmc7kwY+YssAsXlKhcNdSHezd</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>"
