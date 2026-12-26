@@ -13,9 +13,10 @@ defaults:
   run:
     working-directory: mac
 
+# The Intel machines have a shorter queue
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
           path: mac/build/*.png
 
   update:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
