@@ -4477,15 +4477,15 @@ class Pet: Obj {
                 }
                 var n: Int = Int(floor(self.Beat))
                 amp += ((stop >= 0.0 ? 0.0 : 0.55 + 0.6 * self.Loud) - amp) * min(1.0, self.dt * (stop >= 0.0 ? 9.0 : 2.0))
-                self.tSink = amp * 3.6 * Pet.Dip(self.Beat); self.Sink = self.tSink   // 身子先沉，头慢半拍跟上，耳机再慢半拍弹一下
-                self.Nod = amp * 3.2 * Pet.Dip(self.Beat - 0.13)
-                self.Bounce = amp * 2.4 * (Pet.Dip(self.Beat - 0.27) - Pet.Dip(self.Beat - 0.13))
-                var sway: Double = cos(Double.pi * (self.Beat - 0.06))   // 左右摇是一整条弧线，两拍一个来回
+                self.tSink = amp * 3.6 * Pet.Dip(self.Beat + 0.03); self.Sink = self.tSink   // 身子和头正好在重音上沉到底，耳机慢一点弹一下。画出来要一点时间，所以稍微提前
+                self.Nod = amp * 3.2 * Pet.Dip(self.Beat - 0.01)
+                self.Bounce = amp * 2.4 * (Pet.Dip(self.Beat - 0.14) - Pet.Dip(self.Beat - 0.01))
+                var sway: Double = cos(Double.pi * (self.Beat + 0.02))   // 左右摇是一整条弧线，两拍一个来回
                 self.tTilt = amp * 2.1 * sway; self.Tilt = self.tTilt
-                self.pomPull = -4.5 * amp * cos(Double.pi * (self.Beat - 0.3))
+                self.pomPull = -4.5 * amp * cos(Double.pi * (self.Beat - 0.2))
                 self.tTurn = sway * 0.5
-                self.tArmL = max(0.0, amp * 0.62 * cos(Double.pi * (self.Beat - 0.2)))
-                self.tArmR = max(0.0, -amp * 0.62 * cos(Double.pi * (self.Beat - 0.2)))
+                self.tArmL = max(0.0, amp * 0.62 * cos(Double.pi * (self.Beat - 0.05)))
+                self.tArmR = max(0.0, -amp * 0.62 * cos(Double.pi * (self.Beat - 0.05)))
                 self.tEye = n / 8 % 2 == 1 ? 0.15 : 1.0   // 听入迷了，眯一会儿眼
                 if self.Loud > 0.75 && stop < 0.0 && n >= hopped && n % 8 == 0 {
                     hopped = n + 16

@@ -10,6 +10,8 @@ A pixel-art desktop pet for Windows. It walks on the desktop and on top of open 
 
 Windows 10 or 11. No installation is needed.
 
+For macOS 13 or later, see the [Mac version](mac/README.md).
+
 ## Usage
 
 1. Download `claudepet.exe` from the [latest release](https://github.com/Trttr/claudepet/releases/latest). `claudepet.zip` contains the same program with a user guide. The same files are on [Gitee](https://gitee.com/Trttr/brickpet/releases).
@@ -148,6 +150,8 @@ Windows 像素风桌面宠物。可以在桌面和已打开的窗口上行走，
 ## 系统要求
 
 Windows 10 或 11，无需安装。
+
+macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 
 ## 使用方法
 

@@ -2614,14 +2614,14 @@ class Pet
             if (stop >= 0) stop += dt;                        // 快结束时动作慢慢收小，不突然停
             long n = (long)Math.Floor(Beat);
             amp += ((stop >= 0 ? 0 : .55 + .6 * Loud) - amp) * Math.Min(1, dt * (stop >= 0 ? 9 : 2));
-            Sink = tSink = amp * 3.6 * Dip(Beat);             // 身子先沉，头慢半拍跟上，耳机再慢半拍弹一下
-            Nod = amp * 3.2 * Dip(Beat - .13);
-            Bounce = amp * 2.4 * (Dip(Beat - .27) - Dip(Beat - .13));
-            double sway = Math.Cos(Math.PI * (Beat - .06));   // 左右摇是一整条弧线，两拍一个来回
+            Sink = tSink = amp * 3.6 * Dip(Beat + .03);       // 身子和头正好在重音上沉到底，耳机慢一点弹一下。画出来要一点时间，所以稍微提前
+            Nod = amp * 3.2 * Dip(Beat - .01);
+            Bounce = amp * 2.4 * (Dip(Beat - .14) - Dip(Beat - .01));
+            double sway = Math.Cos(Math.PI * (Beat + .02));   // 左右摇是一整条弧线，两拍一个来回
             Tilt = tTilt = amp * 2.1 * sway;
-            pomPull = -4.5 * amp * Math.Cos(Math.PI * (Beat - .3));
+            pomPull = -4.5 * amp * Math.Cos(Math.PI * (Beat - .2));
             tTurn = sway * .5;
-            tArmL = Math.Max(0, amp * .62 * Math.Cos(Math.PI * (Beat - .2))); tArmR = Math.Max(0, -amp * .62 * Math.Cos(Math.PI * (Beat - .2)));
+            tArmL = Math.Max(0, amp * .62 * Math.Cos(Math.PI * (Beat - .05))); tArmR = Math.Max(0, -amp * .62 * Math.Cos(Math.PI * (Beat - .05)));
             tEye = n / 8 % 2 == 1 ? .15 : 1;                  // 听入迷了，眯一会儿眼
             if (Loud > .75 && stop < 0 && n >= hopped && n % 8 == 0)      // 很响的时候偶尔踩着重音蹦一下
             {

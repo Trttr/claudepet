@@ -43,6 +43,8 @@
 
 ## 发布
 
+没有 Mac 也能发布：每次推送后，GitHub 上的 Mac 工作流会测试、编译，并留下没签名的 `BrickPet-mac.zip`。下载下来，在有私钥的电脑上签名（对整个文件做 RSA + SHA-256，写成 base64，存成 `BrickPet-mac.sig`），再从第 2 步开始。
+
 1. `./release.sh <私钥>`。私钥用 Windows 版签 `claudepet.sig` 的那一把，PEM 或 .NET 的 XML 都行；拿错了会在最后一步报错。
 2. 把 `build/release/` 里的 `BrickPet-mac.zip` 和 `BrickPet-mac.sig` 加进同一个版本号的 GitHub 发布。
 3. `gitee.yml` 会在发布时把所有文件一起复制到 Gitee。发布以后才补传的，要手动运行一次这个工作流并填上版本号。
