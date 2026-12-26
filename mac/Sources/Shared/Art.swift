@@ -84,10 +84,11 @@ enum Art {
 
     // ---------- 桌宠：部件来自 pet.svg，只做整像素位移 ----------
     static func DrawPet(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
-        for b in p.Bits {
-            if b.Sled {
-                Art.DrawSled(dc, b.X, b.Y, p.SledDir, Int(b.Age * 12.0) % 4)   // 撞飞的雪橇，从身后飞过
-            }
+        if p.Loosed {
+            Art.SpinSled(dc, Art.Q(p.SledX - p.X), Art.Q(p.SledTop - p.Y), p.SledDir, p.SledA)   // 撞飞的雪橇，在身后
+        }
+        if p.SledPuff >= 0.0 {
+            Art.DrawSledPuff(dc, p)
         }
         if p.Stars {
             Art.Stars(dc, p, false)
@@ -168,9 +169,7 @@ enum Art {
             Art.Stars(dc, p, true)
         }
         for b in p.Bits {
-            if b.Sled {
-                continue
-            } else if b.Ribbon {
+            if b.Ribbon {
                 Art.DrawRibbon(dc, b)
             } else if b.Ember {
                 Art.Dot(dc, b.Age < b.Life * 0.5 ? Art.Flame[chr("y")]! : Art.Flame[chr("o")]!, b.X, b.Y)
@@ -1851,6 +1850,48 @@ enum Art {
                 r += 1
             }
         }
+    }
+
+    // 打着转的雪橇：每 15 度一个样子，一格一格找它对着原图的哪里，所以边还是整齐的。转起来时绕着木板中间
+    static func SpinSled(_ dc: DrawingContext!, _ x: Double, _ y: Double, _ dir: Int, _ angle: Double) {
+        var a: Double = round2(angle * Double(dir) / 15.0) * 15.0 * Double.pi / 180.0
+        var cos: Double = cos(a)
+        var sin: Double = sin(a)
+        var h: Int = Art.SledMap.Length
+        var w: Int = Art.SledMap[0].Length
+        do {
+            var r: Int = -16
+            while r <= 16 {
+                do {
+                    var c: Int = -16
+                    while c <= 16 {
+                        var i: Int = Int(floor(cos * Double(c) + sin * Double(r) + 14.5))
+                        var j: Int = Int(floor(cos * Double(r) - sin * Double(c) + 3.5))
+                        if i < 0 || i >= w || j < 0 || j >= h || Art.SledMap[j][i] == chr(".") {
+                            c += 1
+                            continue
+                        }
+                        dc.DrawRectangle(Art.SledInk[Art.SledMap[j][i]]!, nil, Rect(x + (dir > 0 ? Double(c + 1) : Double(-c - 2)) * Art.Cell, y + (Double(r - 2)) * Art.Cell, Art.Cell, Art.Cell))
+                        c += 1
+                    }
+                }
+                r += 1
+            }
+        }
+    }
+
+    static func DrawSledPuff(_ dc: DrawingContext!, _ p: Pet!) {
+        var n: Int = Int(p.SledPuff / 0.07)
+        if n >= Art.PuffSize.Length {
+            return
+        }
+        dc.PushTransform(TranslateTransform(Art.Q(p.SledX - p.X), Art.Q(p.SledY - p.Y)))
+        for x in [-7, 7] {
+            dc.PushTransform(TranslateTransform(Double(x) * Art.Cell, 0.0))
+            Art.DrawPuff(dc, n, 0.0)
+            dc.Pop()
+        }
+        dc.Pop()
     }
 
     // 头顶绕圈的小星星，前半圈在帽子前面，后半圈在后面

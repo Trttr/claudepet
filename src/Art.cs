@@ -223,7 +223,8 @@ static class Art
     // ---------- 桌宠：部件来自 pet.svg，只做整像素位移 ----------
     public static void DrawPet(DrawingContext dc, Sprite s, Pet p)
     {
-        foreach (var b in p.Bits) if (b.Sled) DrawSled(dc, b.X, b.Y, p.SledDir, (int)(b.Age * 12) % 4);    // 撞飞的雪橇，从身后飞过
+        if (p.Loosed) SpinSled(dc, Q(p.SledX - p.X), Q(p.SledTop - p.Y), p.SledDir, p.SledA);                // 撞飞的雪橇，在身后
+        if (p.SledPuff >= 0) DrawSledPuff(dc, p);
         if (p.Stars) Stars(dc, p, false);
         if (p.Wind >= 0) DrawWind(dc, p);
         if (p.Pool > 0) DrawPool(dc, p);
@@ -254,8 +255,7 @@ static class Art
         if (hop > 0) dc.Pop();
         if (p.Stars) Stars(dc, p, true);
         foreach (var b in p.Bits)
-            if (b.Sled) continue;
-            else if (b.Ribbon) DrawRibbon(dc, b);
+            if (b.Ribbon) DrawRibbon(dc, b);
             else if (b.Ember) Dot(dc, b.Age < b.Life * .5 ? Flame['y'] : Flame['o'], b.X, b.Y);
             else if (b.Smoke) DrawSmoke(dc, b);
             else if (b.Bubble) DrawBubble(dc, b);
@@ -1369,6 +1369,29 @@ static class Art
                 for (int i = 0; i < turn; i++) { t = a; a = b; b = -t - 1; }
                 dc.DrawRectangle(SledInk[ch], null, new Rect(Q(x) + (dir > 0 ? a : -a - 1) * Cell, Q(y) + b * Cell, Cell, Cell));
             }
+    }
+
+    // 打着转的雪橇：每 15 度一个样子，一格一格找它对着原图的哪里，所以边还是整齐的。转起来时绕着木板中间
+    static void SpinSled(DrawingContext dc, double x, double y, int dir, double angle)
+    {
+        double a = Math.Round(angle * dir / 15) * 15 * Math.PI / 180, cos = Math.Cos(a), sin = Math.Sin(a);
+        int h = SledMap.Length, w = SledMap[0].Length;
+        for (int r = -16; r <= 16; r++)
+            for (int c = -16; c <= 16; c++)
+            {
+                int i = (int)Math.Floor(cos * c + sin * r + 14.5), j = (int)Math.Floor(cos * r - sin * c + 3.5);
+                if (i < 0 || i >= w || j < 0 || j >= h || SledMap[j][i] == '.') continue;
+                dc.DrawRectangle(SledInk[SledMap[j][i]], null, new Rect(x + (dir > 0 ? c + 1 : -c - 2) * Cell, y + (r - 2) * Cell, Cell, Cell));
+            }
+    }
+
+    static void DrawSledPuff(DrawingContext dc, Pet p)
+    {
+        int n = (int)(p.SledPuff / .07);
+        if (n >= PuffSize.Length) return;
+        dc.PushTransform(new TranslateTransform(Q(p.SledX - p.X), Q(p.SledY - p.Y)));
+        foreach (int x in new[] { -7, 7 }) { dc.PushTransform(new TranslateTransform(x * Cell, 0)); DrawPuff(dc, n, 0); dc.Pop(); }
+        dc.Pop();
     }
 
     // 头顶绕圈的小星星，前半圈在帽子前面，后半圈在后面
