@@ -72,6 +72,16 @@ func actions() {
     run(p, 10); run(p, 3600, each: { busy = busy || p.Rod > 0 || p.Lap > 0 || p.InBed || p.Skates || p.Chair || p.Logs > 0 || p.Building || p.Hanging }); check(!busy, "关掉的动作还在做")
     p.Do("fish"); check(run(p, 20, until: { p.Rod > 0 }), "关掉以后点了也不做")
 
+    // 屏幕全屏了：从边上进到隔壁那块，不越界，以后也不自己走回去
+    let busy2 = [with(zone(0, 1512, 33, 918)) { $0.Busy = true }, zone(1512, 3432, -100, 1080)]
+    for seed in 1...8 {
+        p = world(seed, two, windows: false); run(p, 5); p.SetZones(busy2)
+        check(p.Refuge(0) == 1 && p.Refuge(1) == -1, "躲错了屏幕"); p.Flee(0, 1)
+        check(p.Coming && p.Shift < 0 && p.Door != nil, "没从边上进来"); var least = Double.greatestFiniteMagnitude
+        run(p, 8, each: { least = min(least, p.X) }); check(p.Shift == 0 && p.Door == nil, "没进来 \(p.Shift)")
+        run(p, 300, each: { least = min(least, p.X) }); check(least > 1512, "走进了全屏的屏幕 \(least)")
+    }
+
     // 烤棉花糖：两种结局，最后火堆收走
     for burn in 0...1 {
         for seed in 1...3 {

@@ -72,7 +72,7 @@ The project was formerly named claudepet. The repository and the program file ke
 
 <img src="docs/sled.gif" width="840" alt="Sled">
 
-Most of these can also be started, or turned off, in the settings. The pet is hidden while a program is in full screen.
+Most of these can also be started, or turned off, in the settings. While a program is in full screen, the pet moves to another monitor, or is hidden if there is none.
 
 ## Fish log
 
@@ -215,7 +215,7 @@ macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 
 <img src="docs/sled.gif" width="840" alt="滑雪橇">
 
-以上动作大多可以在设置中手动触发，也可以单独关闭。有程序全屏时，宠物会自动隐藏。
+以上动作大多可以在设置中手动触发，也可以单独关闭。有程序全屏时，宠物会换到其他显示器；没有其他显示器时自动隐藏。
 
 ## 图鉴
 

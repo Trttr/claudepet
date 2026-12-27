@@ -145,6 +145,9 @@ class Program
     readonly Ear ear = new Ear();                   // 听电脑在不在放歌
     BitmapSource photo;                             // 刚截下来的时间
     double clockAt;
+    double hiddenAt;
+    WF.Screen[] screens = WF.Screen.AllScreens;
+    bool[] taken = new bool[0];                     // 哪块屏幕正被全屏的程序占着
     bool hidden, pressed, hadScene, globePressed;
     int handle;                                     // globeWin 现在是什么：0 空，1 盖在雪人上接鼠标，2 雪花球或包袱
     System.Drawing.Point downAt, lastCur;
@@ -382,6 +385,20 @@ class Program
         return WF.Screen.FromPoint(new System.Drawing.Point((int)(pet.X * U), (int)((pet.Y - 10) * U)));
     }
 
+    bool Busy(WF.Screen s) { int i = Array.IndexOf(screens, s); return i >= 0 && i < taken.Length && taken[i]; }
+
+    // 雪人、雪花球、杂物所在的屏幕全屏了，也要藏起来
+    double Shown(double x, double y) { return hidden || Busy(WF.Screen.FromPoint(new System.Drawing.Point((int)(x * U), (int)((y - 10) * U)))) ? 0 : 1; }
+
+    void HideThings()
+    {
+        petWin.Opacity = hidden ? 0 : 1;
+        var sc = pet.Scene; var g = pet.Globe;
+        snowWin.Opacity = sc == null ? hidden ? 0 : 1 : Shown(sc.X, sc.Ground);
+        globeWin.Opacity = g != null ? g.Held ? 1 : Shown(g.X, g.Y) : snowWin.Opacity;
+        for (int i = 0; i < litterWins.Count; i++) litterWins[i].Opacity = littered[i] == null ? hidden ? 0 : 1 : Shown(littered[i].X, littered[i].Y);
+    }
+
     void UpdateBounds()
     {
         var wa = CurrentScreen().WorkingArea;
@@ -390,7 +407,7 @@ class Program
         foreach (var s in WF.Screen.AllScreens)
         {
             var a = s.WorkingArea;
-            zones.Add(new Zone { L = a.Left / U, R = a.Right / U, Top = a.Top / U, Floor = a.Bottom / U });
+            zones.Add(new Zone { L = a.Left / U, R = a.Right / U, Top = a.Top / U, Floor = a.Bottom / U, Busy = Busy(s) });
         }
         pet.SetZones(zones);
         my.TwoScreens = zones.Count > 1;
@@ -404,19 +421,27 @@ class Program
         if (hidden || frame++ % 15 == 0)
         {
             if (panel != null && panel.Tab == 1) panel.Redraw();             // 雪人能不能打包、展开会变
-            bool full = !pet.Dragging && Desktop.Taken(CurrentScreen().Bounds, petWin.Handle, snowWin.Handle, globeWin.Handle);      // 全屏的游戏、视频：先躲起来
-            if (full != hidden)
+            screens = WF.Screen.AllScreens;
+            taken = Array.ConvertAll(screens, s => Desktop.Taken(s.Bounds, petWin.Handle, snowWin.Handle, globeWin.Handle));
+            bool full = !pet.Dragging && Busy(CurrentScreen());       // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
+            if (full && !hidden) hiddenAt = now;
+            int here = -1, there = -1;
+            if (full && now - hiddenAt > 1.2 && !my.Calm)
             {
-                hidden = full;
-                petWin.Opacity = snowWin.Opacity = globeWin.Opacity = full ? 0 : 1;
-                foreach (var w in litterWins) w.Opacity = full ? 0 : 1;
+                UpdateBounds();
+                here = Array.IndexOf(screens, CurrentScreen());
+                there = pet.Refuge(here);
+                full = there < 0;
             }
+            hidden = full;
+            HideThings();
             if (!hidden)
             {
                 UpdateBounds();
                 pet.Late = my.Late(DateTime.Now);
                 if (clock.Elapsed.TotalSeconds > clockAt) FindClocks();
                 pet.SetPlatforms(Desktop.Scan(U, petWin.Handle, snowWin.Handle, globeWin.Handle));
+                if (there >= 0) { pet.Flee(here, there); UpdateBounds(); sincePaint = 1; }
             }
         }
         var pace = hidden && menu == null ? Slow : Quick;
@@ -449,13 +474,16 @@ class Program
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;
-        if (sincePaint < (pet.Loose || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
+        if (sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
             && !(pet.Globe != null && (pet.Globe.Held || pet.Globe.VY > 0)) && !(pet.Scene != null && pet.Scene.VY > 0)) return;
         sincePaint = 0;
 
         bool fly = pet.Airborne || pet.Dragging || pet.Sliding;                  // 飞的时候按屏幕像素移动，更顺
-        double x = fly ? pet.X : Art.Q(pet.X), y = pet.Y - pet.Ground;
-        petWin.MoveTo((x - WinW / 2) * U, (pet.Ground + (fly ? y : Art.Q(y)) - FootY) * U);
+        double x = fly ? pet.X + pet.Shift : Art.Q(pet.X + pet.Shift), y = pet.Y - pet.Ground;
+        double left = Math.Round((x - WinW / 2) * U), top = Math.Round((pet.Ground + (fly ? y : Art.Q(y)) - FootY) * U);
+        petWin.MoveTo(left, top);
+        var door = pet.Door;                                                     // 正从屏幕边上进来：伸到隔壁屏幕的那截不画
+        petWin.View.Clip = door == null ? null : new RectangleGeometry(new Rect((door.L * U - left) / dpi, (door.Top * U - top) / dpi, (door.R - door.L) * U / dpi, 9999));
         PlacePhoto();
         petWin.View.Redraw(px, dpi, pet.Angle);
         var sc = pet.Scene;
@@ -474,7 +502,7 @@ class Program
     void OnDown(object s, MouseButtonEventArgs e)
     {
         pressed = true; downAt = lastCur = WF.Cursor.Position; velX = velY = 0;
-        grabX = pet.X - downAt.X / U; grabY = pet.Y - downAt.Y / U;
+        grabX = pet.X + pet.Shift - downAt.X / U; grabY = pet.Y - downAt.Y / U;
         petWin.CaptureMouse();
     }
 

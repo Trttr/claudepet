@@ -11,6 +11,8 @@ final class Overlay: NSPanel {
     /// 手里举着的时间牌子：不经过低分辨率画布，单独画。at 是窗口里的位置（点，左上角为原点），floor 以下看不见。
     struct Photo { let image: BitmapSource; let at: CGRect; let floor: CGFloat; let border: CGFloat }
     var photo: Photo?
+    /// 只在这一块里露面（屏幕坐标，y 向下），nil 是不限。
+    var door: CGRect?
 
     private let canvas: BitmapSource
     private let units: CGSize, origin: CGPoint
@@ -65,6 +67,12 @@ final class Overlay: NSPanel {
             shown = turned === canvas ? BitmapSource(canvas.PixelWidth, canvas.px) : turned
             picture.contents = shown!.image
         }
+        if let door {
+            let f = Display.flip(frame), mask = contentView!.layer!.mask ?? CALayer()
+            mask.backgroundColor = .black
+            mask.frame = CGRect(x: door.minX - f.minX, y: f.height - (door.maxY - f.minY), width: door.width, height: door.height)
+            contentView!.layer!.mask = mask
+        } else { contentView!.layer!.mask = nil }
         window.isHidden = photo == nil; front.isHidden = photo == nil
         guard let p = photo else { return }
         let H = frame.height, f = min(H, max(0, p.floor))

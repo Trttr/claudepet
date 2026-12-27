@@ -76,6 +76,7 @@ class Zone: Obj {
     var R: Double = 0
     var Top: Double = 0
     var Floor: Double = 0
+    var Busy: Bool = false
 }
 
 // 桌宠的动作和物理。只管数值，不碰窗口。
@@ -395,6 +396,11 @@ class Pet: Obj {
     var sledHops: Int = 0
     var wasX: Double = 0
     var wasY: Double = 0
+    // 从屏幕边上进来：Shift 是画出来的样子比真正的位置偏出去多少，Door 是只能在哪块屏幕里露面，都没有时是 0 和 null
+    var Shift: Double = 0
+    var Door: Zone!
+    var Coming: Bool = false
+    var walls: Int = 0   // 哪块屏幕能去变过几次
 
     var SledTop: Double {   // 斜着的时候抬高一点，两头不插进地里
         return min(self.SledY, self.sledFloor - 27.0 * abs(sin(self.SledA * Double.pi / 180.0)))
@@ -524,6 +530,9 @@ class Pet: Obj {
     func Grab() {
         self.Interrupt()
         self.spun = 0.0
+        self.X += self.Shift
+        self.Shift = 0.0
+        self.Door = nil
         self.Dragging = true
         self.Grabbed = 0.0
         self.VY = 0.0; self.VX = 0.0
@@ -550,6 +559,7 @@ class Pet: Obj {
 
     func Rest() {
         self.walking = false
+        self.Coming = false
         self.Held = Item.None
         self.tArmR = 0.0; self.tArmL = 0.0
         self.tEye = 1.0
@@ -630,6 +640,12 @@ class Pet: Obj {
             self.tEye = 1.25
             self.Phase += self.dt * 14.0
         }
+        if !self.Coming {
+            self.Shift = self.Toward(self.Shift, 0.0, 200.0)   // 进来的半路被打断：剩下的一小段直接滑进来
+        }
+        if self.Door != nil && self.Shift == 0.0 && !self.Coming && !(self.Airborne && self.Y < self.Door.Top + 70.0) {
+            self.Door = nil
+        }
         self.Turn = self.Ease(self.Turn, self.tTurn, 9.0)
         self.WalkAmt = self.Ease(self.WalkAmt, self.walking || self.Dragging ? 1.0 : 0.0, 14.0)
         self.ArmL = self.Ease(self.ArmL, self.tArmL, 14.0)
@@ -709,11 +725,11 @@ class Pet: Obj {
         self.FlySled()
         for b in self.Bits {
             if b.Stay {
-                b.X -= self.X - self.wasX
+                b.X -= self.X + self.Shift - self.wasX
                 b.Y -= self.Y - self.wasY
             }
         }
-        self.wasX = self.X
+        self.wasX = self.X + self.Shift
         self.wasY = self.Y
         for b in self.Bits {
             b.Age += self.dt
@@ -982,13 +998,13 @@ class Pet: Obj {
 
     func HatPhysics() {
         if self.prevX.isNaN {
-            self.prevX = self.X
+            self.prevX = self.X + self.Shift
             self.prevY = self.Y
         }
         var y: Double = self.Y - self.Rise - self.Hop
-        var vx: Double = (self.X - self.prevX) / self.dt
+        var vx: Double = (self.X + self.Shift - self.prevX) / self.dt
         var vy: Double = (y - self.prevY) / self.dt
-        self.prevX = self.X
+        self.prevX = self.X + self.Shift
         self.prevY = y
         self.HatLift = self.Ease(self.HatLift, self.Lie > 0.3 ? 0.0 : max(self.WipeSide != 0 ? 4.4 : self.hatTip, min(9.0, vy * 0.04)), 10.0)
         var pull: Double = max(-4.0, min(4.0, -vx * 0.05)) + (self.Lie > 0.5 ? Double(self.BedSide * 3) : 0.0) + self.pomPull   // 躺下后毛球往地面垂
@@ -1006,6 +1022,17 @@ class Pet: Obj {
 
     // ---------- 屏幕 ----------
     func SetZones(_ list: [Zone]) {
+        var same: Bool = list.Count == self.zones.Count
+        do {
+            var i: Int = 0
+            while same && i < list.Count {
+                same = list[i].Busy == self.zones[i].Busy
+                i += 1
+            }
+        }
+        if !same {
+            self.walls += 1
+        }
         self.zones = list
         self.cliffs.Clear()
         do {
@@ -1065,10 +1092,10 @@ class Pet: Obj {
         return best
     }
 
-    // 左边或右边紧挨着、并且中间真的连通的屏幕
+    // 左边或右边紧挨着、并且中间真的连通的屏幕。被全屏占着的当作没有
     func Beside(_ z: Zone!, _ side: Int) -> Zone! {
         for n in self.zones {
-            if n != z && abs(side > 0 ? n.L - z.R : n.R - z.L) < 4.0 && n.Top < z.Floor - 60.0 && z.Top < n.Floor - 60.0 {
+            if n != z && !n.Busy && abs(side > 0 ? n.L - z.R : n.R - z.L) < 4.0 && n.Top < z.Floor - 60.0 && z.Top < n.Floor - 60.0 {
                 return n
             }
         }
@@ -1124,8 +1151,8 @@ class Pet: Obj {
             while more {
                 more = false
                 for n in self.zones {
-                    if n.Floor < self.Y - Pet.Step {
-                        continue   // 比它高的屏幕底部，侧面就是墙
+                    if n.Floor < self.Y - Pet.Step || n.Busy {
+                        continue   // 比它高的屏幕底部，侧面就是墙；全屏的那块也不过去
                     }
                     if abs(n.R - self.Left) < 4.0 && n.L < self.Left {
                         self.Left = n.L
@@ -1954,6 +1981,7 @@ class Pet: Obj {
         var lo: Double = self.Lo
         var hi: Double = max(lo, self.Hi)
         var c: Double = self.carried
+        var seen: Int = self.walls
         x = max(lo, min(hi, x))
         var dir: Double = Double(sgn(x - self.X))
         self.tTurn = dir
@@ -1968,6 +1996,10 @@ class Pet: Obj {
             try tick()
             x += self.carried - c
             c = self.carried
+            if seen != self.walls {
+                seen = self.walls
+                x = max(self.Lo, min(max(self.Lo, self.Hi), x))
+            }
         }
         self.walking = false
     }
@@ -4730,6 +4762,190 @@ class Pet: Obj {
         if self.On == nil {
             try self.WalkTo(edge + Double(dir * (90 + self.rnd.Next(160))), Pet.WalkSpeed * 1.5)
         }
+    }
+
+    // ---------- 这块屏幕全屏了，换到别的屏幕 ----------
+    // 从第 here 块屏幕该躲到哪一块：先挑紧挨着的，没有就挑最近的，都全屏了是 -1
+    func Refuge(_ here: Int) -> Int {
+        if here < 0 || here >= self.zones.Count {
+            return -1
+        }
+        var z: Zone! = self.zones[here]
+        var best: Int = -1
+        var near: Double = Double.greatestFiniteMagnitude
+        do {
+            var i: Int = 0
+            while i < self.zones.Count {
+                var n: Zone! = self.zones[i]
+                if i == here || n.Busy {
+                    i += 1
+                    continue
+                }
+                var d: Double = max(0.0, max(n.L - z.R, z.L - n.R)) + max(0.0, max(n.Top - z.Floor, z.Top - n.Floor)) + 10000.0
+                if self.Beside(z, 1) == n {
+                    d = z.R - self.X
+                }
+                if self.Beside(z, -1) == n {
+                    d = self.X - z.L
+                }
+                if d < near {
+                    near = d
+                    best = i
+                }
+                i += 1
+            }
+        }
+        return best
+    }
+
+    // 左右挨着的，从那条边上进来；不挨着的，从上面掉下来
+    func Flee(_ here: Int, _ there: Int) {
+        if here < 0 || there < 0 || here >= self.zones.Count || there >= self.zones.Count {
+            return
+        }
+        var z: Zone! = self.zones[here]
+        var n: Zone! = self.zones[there]
+        var d: Int = self.Beside(z, 1) == n ? 1 : self.Beside(z, -1) == n ? -1 : 0
+        self.Interrupt()
+        self.On = nil
+        self.HoldId = 0
+        self.thrown = false; self.startle = false; self.lost = false; self.air = false; self.Hanging = false
+        self.lastFall = 0.0; self.spun = 0.0; self.spinV = 0.0; self.spinA = 0.0; self.VY = 0.0; self.VX = 0.0
+        self.Kick = 0.0; self.WalkAmt = 0.0; self.ArmR = 0.0; self.ArmL = 0.0; self.HatDown = 0.0; self.Tilt = 0.0; self.Lean = 0.0; self.Sink = 0.0; self.Rise = 0.0; self.Lie = 0.0
+        self.Bits.Clear()
+        self.Door = n
+        if d == 0 {
+            self.X = n.L + (n.R - n.L) * (0.3 + 0.4 * self.rnd.NextDouble())
+            self.Y = n.Top + Pet.Step + 2.0
+            self.Shift = 0.0
+            self.Sense()
+            self.Drop(0.0, 0.0)
+        } else {
+            self.X = d > 0 ? n.L + Pet.HalfW + 1.0 : n.R - Pet.HalfW - 1.0
+            self.Ground = n.Floor; self.Y = self.Ground
+            self.Shift = -Double(d) * (Pet.HalfW + 31.0)
+            self.Sense()
+            self.Coming = true
+            self.act = Routine((self.rnd.Next(3) == 0 ? go { try self.PeekIn(d) } : go { try self.RunIn(d) }))
+        }
+        self.wasX = self.X + self.Shift; self.prevX = self.wasX
+        self.wasY = self.Y; self.prevY = self.wasY
+    }
+
+    // 往里挪 s：先把露在外面的那截走完，再真的走
+    func Enter(_ d: Int, _ s: Double) {
+        var k: Double = min(s, max(0.0, -self.Shift * Double(d)))
+        self.Shift += Double(d) * k
+        if abs(self.Shift) < 0.01 {
+            self.Shift = 0.0
+        }
+        self.X += Double(d) * (s - k)
+    }
+
+    // 从屏幕边上小跑进来，刹住，回头看一眼。d：往哪边跑
+    func RunIn(_ d: Int) throws {
+        self.Coming = true
+        self.Turn = Double(d); self.tTurn = self.Turn
+        self.walking = true
+        self.tLean = Double(d) * 1.5
+        self.gazeX = Double(d)
+        var puff: Double = 26.0
+        do {
+            var gone: Double = 0.0
+            while gone < 112.0 {
+                var s: Double = 84.0 * self.dt
+                self.Enter(d, s)
+                gone += s
+                self.Phase += s * 0.3
+                self.tArmL = 0.3 + 0.25 * sin(self.Phase)
+                self.tArmR = 0.3 - 0.25 * sin(self.Phase)
+                if gone > puff {
+                    puff += 22.0
+                    self.Bits.Add(with(Bit()) { o in o.Dust = true; o.Stay = true; o.X = Double(-d * 14); o.Y = -2.0; o.VX = Double(-d * 14); o.VY = -12.0; o.Life = 0.35 })
+                }
+                try tick()
+            }
+        }
+        self.walking = false
+        self.tLean = Double(-d * 2)
+        self.tArmR = 0.6; self.tArmL = 0.6
+        self.tSink = 2.0   // 刹车，往前滑一小段
+        var n: Double = 0.0
+        do {
+            var v: Double = 84.0
+            while v > 0.0 {
+                self.Enter(d, v * self.dt)
+                n += self.dt
+                if n > 0.06 {
+                    n = 0.0
+                    self.Bits.Add(with(Bit()) { o in o.Dust = true; o.Stay = true; o.X = Double(d * 14); o.Y = -2.0; o.VX = Double(d * 22); o.VY = -14.0 - self.rnd.NextDouble() * 8.0; o.Life = 0.3 })
+                }
+                try tick()
+                v -= 260.0 * self.dt
+            }
+        }
+        self.tLean = 0.0
+        self.tSink = 0.0
+        self.tArmR = 0.0; self.tArmL = 0.0
+        self.gazeX = 0.0
+        try self.Wait(0.35)
+        try self.LookBack(d)
+    }
+
+    // 先从屏幕边上探出半个身子左右看看，再蹦进来
+    func PeekIn(_ d: Int) throws {
+        self.Coming = true
+        self.Turn = Double(d); self.tTurn = self.Turn
+        self.gazeX = Double(d)
+        self.walking = true
+        do {
+            var gone: Double = 0.0
+            while gone < 34.0 {
+                var s: Double = 40.0 * self.dt
+                self.Enter(d, s)
+                gone += s
+                self.Phase += s * 0.34
+                try tick()
+            }
+        }
+        self.walking = false
+        self.tEye = 1.2
+        try self.Wait(0.45)
+        self.gazeX = -Double(d)
+        try self.Wait(0.4)
+        self.gazeX = Double(d)
+        try self.Wait(0.5)
+        self.tEye = 1.0
+        self.tArmR = 0.8; self.tArmL = 0.8
+        self.tSink = 4.0
+        try self.Wait(0.14)
+        self.tSink = 0.0
+        self.Sink = 0.0
+        self.VY = -sqrt(2.0 * Pet.Gravity * 16.0)
+        repeat {
+            self.Enter(d, 62.0 * self.dt)
+            try tick()
+        } while self.Airborne
+        self.tArmR = 0.0; self.tArmL = 0.0
+        self.gazeX = 0.0
+        try self.Wait(0.25)
+        try self.WalkTo(self.X + Double(d * 34), Pet.WalkSpeed * 1.6)
+        try self.LookBack(d)
+    }
+
+    // 回头看看那边，没事，转回来
+    func LookBack(_ d: Int) throws {
+        self.tTurn = -Double(d)
+        self.gazeX = -Double(d)
+        self.tEye = 1.2
+        try self.Wait(1.3)
+        self.tTurn = 0.0
+        self.gazeX = 0.0
+        self.tEye = 1.0
+        self.tSink = 2.0
+        try self.Wait(0.3)
+        self.tSink = 0.0
+        try self.Wait(0.5)
     }
 
     func ClimbPose() {

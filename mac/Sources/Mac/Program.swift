@@ -25,6 +25,7 @@ final class Program: NSObject, NSApplicationDelegate {
     private var displays = Display.all()
     private var photo: BitmapSource?
     private var last = CACurrentMediaTime(), sincePaint = 0.0, ticks = 0, followUntil = 0.0
+    private var taken: [Bool] = [], hiddenAt = 0.0      // 哪块屏幕正被全屏的程序占着；从什么时候开始躲的
     private var hidden = false, pressed = false, hadScene = false, globePressed = false
     private var handle = 0                    // globeWin 现在是什么：0 空，1 盖在雪人上接鼠标，2 雪花球或包袱
     private var downAt = CGPoint.zero, lastCur = CGPoint.zero, grab = CGPoint.zero, velX = 0.0, velY = 0.0
@@ -80,7 +81,7 @@ final class Program: NSObject, NSApplicationDelegate {
 
         let cur = Display.flip(NSEvent.mouseLocation)
         petWin.ignoresMouseEvents = !(pressed || petWin.hit(cur))
-        globeWin.ignoresMouseEvents = !(globePressed || handle != 0 && globeWin.hit(cur))
+        globeWin.ignoresMouseEvents = !(globePressed || handle != 0 && globeWin.alphaValue > 0 && globeWin.hit(cur))
         if pressed { drag(cur, dt) }
         if globePressed, pet.Globe == nil, travelled(cur) {      // 按住雪人拖动了才裹成包袱
             pet.Lift()
@@ -107,14 +108,15 @@ final class Program: NSObject, NSApplicationDelegate {
         sincePaint += dt
         let smooth = pet.Dragging || pet.Airborne || pet.Shaking || pet.Sliding || pet.Tucking || pet.Angle != 0 || carried
             || (pet.Globe != nil && (pet.Globe.Held || pet.Globe.VY > 0)) || (pet.Scene != nil && pet.Scene.VY > 0)
-        if !smooth, sincePaint < (pet.Loose || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
+        if !smooth, sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
         sincePaint = 0
         paint()
     }
 
     private func paint() {
         let fly = pet.Airborne || pet.Dragging || pet.Sliding    // 飞的时候按屏幕像素移动，更顺
-        let x: Double = fly ? pet.X : Art.Q(pet.X), y = pet.Y - pet.Ground
+        let at: Double = pet.X + pet.Shift, x: Double = fly ? at : Art.Q(at), y = pet.Y - pet.Ground
+        petWin.door = pet.Door.map { CGRect(x: $0.L * u, y: $0.Top * u, width: ($0.R - $0.L) * u, height: 9999) }   // 正从屏幕边上进来：伸到隔壁屏幕的那截不画
         petWin.move((x - Self.winW / 2) * u, (pet.Ground + (fly ? y : Art.Q(y)) - Self.footY) * u)
         placePhoto()
         petWin.redraw(angle: pet.Angle)
@@ -163,15 +165,36 @@ final class Program: NSObject, NSApplicationDelegate {
         if let p = panel, p.Tab == 1 { p.Redraw() }              // 雪人能不能打包、展开会变
         let desktop = Desktop()
         displays = Display.all()                                 // Dock 移动或自动隐藏时没有通知
-        let full = !pet.Dragging && (currentDisplay().map(desktop.fullscreen) ?? false)   // 全屏的游戏、视频：先躲起来
-        if full != hidden {
-            hidden = full
-            for w in windows { w.alphaValue = full ? 0 : 1; if full { w.ignoresMouseEvents = true } }
+        taken = displays.map(desktop.fullscreen)
+        let now = CACurrentMediaTime(), here = displayIndex(pet.X, pet.Y)
+        var full = !pet.Dragging && here >= 0 && taken[here], there = -1   // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
+        if full, !hidden { hiddenAt = now }
+        if full, now - hiddenAt > 1.2, !my.Calm {
+            updateBounds()
+            there = pet.Refuge(here)
+            full = there < 0
         }
+        hidden = full
+        hideThings()
         if hidden { return }
         updateBounds()
         pet.Late = my.Late(DateTime.Now)
         pet.SetPlatforms(desktop.platforms(unit: u, screens: displays))
+        if there >= 0 { pet.Flee(here, there); updateBounds(); sincePaint = 1 }
+    }
+
+    /// 雪人、雪花球、杂物所在的屏幕全屏了，也要藏起来。
+    private func hideThings() {
+        func alpha(_ x: Double, _ y: Double) -> CGFloat {
+            let i = displayIndex(x, y)
+            return hidden || i >= 0 && taken[i] ? 0 : 1
+        }
+        let all: CGFloat = hidden ? 0 : 1
+        petWin.alphaValue = all
+        snowWin.alphaValue = pet.Scene.map { alpha($0.X, $0.Ground) } ?? all
+        globeWin.alphaValue = pet.Globe.map { $0.Held ? 1 : alpha($0.X, $0.Y) } ?? snowWin.alphaValue
+        for (i, w) in litterWins.enumerated() { w.alphaValue = littered[i].map { alpha($0.X, $0.Y) } ?? all }
+        if hidden { for w in windows { w.ignoresMouseEvents = true } }
     }
 
     /// 脚下或手上的窗口有没有被移动、关闭。
@@ -186,11 +209,18 @@ final class Program: NSObject, NSApplicationDelegate {
         return any
     }
 
+    private func displayIndex(_ x: Double, _ y: Double) -> Int {
+        guard let d = Display.nearest(to: CGPoint(x: x * u, y: (y - 10) * u), in: displays) else { return -1 }
+        return displays.firstIndex { $0.frame == d.frame } ?? -1
+    }
+
     private func currentDisplay() -> Display? { Display.nearest(to: CGPoint(x: pet.X * u, y: (pet.Y - 10) * u), in: displays) }
 
     private func updateBounds() {
         if let d = currentDisplay() { pet.HighFall = d.area.height * 0.4 / u }
-        pet.SetZones(displays.map { d in with(Zone()) { $0.L = d.area.minX / u; $0.R = d.area.maxX / u; $0.Top = d.area.minY / u; $0.Floor = d.area.maxY / u } })
+        pet.SetZones(displays.enumerated().map { i, d in
+            with(Zone()) { $0.L = d.area.minX / u; $0.R = d.area.maxX / u; $0.Top = d.area.minY / u; $0.Floor = d.area.maxY / u; $0.Busy = i < taken.count && taken[i] }
+        })
         my.TwoScreens = displays.count > 1
     }
 
@@ -219,7 +249,7 @@ final class Program: NSObject, NSApplicationDelegate {
         pressed = true
         downAt = Display.flip(NSEvent.mouseLocation); lastCur = downAt
         velX = 0; velY = 0
-        grab = CGPoint(x: pet.X - downAt.x / u, y: pet.Y - downAt.y / u)
+        grab = CGPoint(x: pet.X + pet.Shift - downAt.x / u, y: pet.Y - downAt.y / u)
     }
 
     private func drag(_ cur: CGPoint, _ dt: Double) {

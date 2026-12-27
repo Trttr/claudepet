@@ -29,7 +29,7 @@ class Plat
 }
 
 // 一块屏幕的可用区域
-class Zone { public double L, R, Top, Floor; }
+class Zone { public double L, R, Top, Floor; public bool Busy; }       // Busy：被全屏的程序占着
 
 // 桌宠的动作和物理。只管数值，不碰窗口。
 class Pet
@@ -210,6 +210,11 @@ class Pet
     double sledVX, sledVY, sledSpin, sledFloor;
     int sledHops;
     double wasX, wasY;
+    // 从屏幕边上进来：Shift 是画出来的样子比真正的位置偏出去多少，Door 是只能在哪块屏幕里露面，都没有时是 0 和 null
+    public double Shift;
+    public Zone Door;
+    public bool Coming;
+    int walls;                                      // 哪块屏幕能去变过几次
     public double SledTop { get { return Math.Min(SledY, sledFloor - 27 * Math.Abs(Math.Sin(SledA * Math.PI / 180))); } }      // 斜着的时候抬高一点，两头不插进地里
     public double Push;
     public int SledDir { get { return -BedSide; } }  // 雪橇头朝哪边（撞翻时脑袋正好朝反方向倒）
@@ -292,7 +297,7 @@ class Pet
         act = AfterLanding(Petted()).GetEnumerator();
     }
 
-    public void Grab() { Interrupt(); spun = 0; Dragging = true; Grabbed = 0; VX = VY = 0; On = null; air = lost = startle = thrown = false; Settle(); }
+    public void Grab() { Interrupt(); spun = 0; X += Shift; Shift = 0; Door = null; Dragging = true; Grabbed = 0; VX = VY = 0; On = null; air = lost = startle = thrown = false; Settle(); }
 
     public void Drop(double vx, double vy)
     {
@@ -310,7 +315,7 @@ class Pet
 
     void Rest()
     {
-        walking = false; Held = Item.None;
+        walking = false; Coming = false; Held = Item.None;
         tArmL = tArmR = 0; tEye = 1; tSink = 0; tLean = 0; tTilt = 0; Shaking = Dizzy = Stars = false; gazeX = gazeY = 0;
         tLie = tCover = tBed = tLamp = tRise = 0;
         Grooving = false; Nod = Bounce = 0; Phones = wearing ? 1 : 0;
@@ -346,6 +351,9 @@ class Pet
             Footing();
         }
         else { tArmL = tArmR = .34; tEye = 1.25; Phase += dt * 14; }     // 被拎着：手平举在眼睛旁边，再高就像长了角
+
+        if (!Coming) Shift = Toward(Shift, 0, 200);           // 进来的半路被打断：剩下的一小段直接滑进来
+        if (Door != null && Shift == 0 && !Coming && !(Airborne && Y < Door.Top + 70)) Door = null;
 
         Turn = Ease(Turn, tTurn, 9);
         WalkAmt = Ease(WalkAmt, walking || Dragging ? 1 : 0, 14);
@@ -396,8 +404,8 @@ class Pet
         }
         Embers();
         FlySled();
-        foreach (var b in Bits) if (b.Stay) { b.X -= X - wasX; b.Y -= Y - wasY; }       // 留在原地的，不跟着它走
-        wasX = X; wasY = Y;
+        foreach (var b in Bits) if (b.Stay) { b.X -= X + Shift - wasX; b.Y -= Y - wasY; }       // 留在原地的，不跟着它走
+        wasX = X + Shift; wasY = Y;
         foreach (var b in Bits) { b.Age += dt; b.VY += b.G * dt; if (b.Ribbon) { b.VY = Math.Min(b.VY, 26 + b.Kind * 3); b.VX *= 1 - Math.Min(1, 2.2 * dt); } b.X += b.VX * dt; b.Y += b.VY * dt; }
         Bits.RemoveAll(b => b.Age > b.Life || (b.Dust || b.Ribbon) && b.G > 0 && b.VY > 0 && b.Y > -1);      // 雪粒落地就没了
 
@@ -587,9 +595,9 @@ class Pet
 
     void HatPhysics()
     {
-        if (double.IsNaN(prevX)) { prevX = X; prevY = Y; }
-        double y = Y - Rise - Hop, vx = (X - prevX) / dt, vy = (y - prevY) / dt;
-        prevX = X; prevY = y;
+        if (double.IsNaN(prevX)) { prevX = X + Shift; prevY = Y; }
+        double y = Y - Rise - Hop, vx = (X + Shift - prevX) / dt, vy = (y - prevY) / dt;
+        prevX = X + Shift; prevY = y;
         HatLift = Ease(HatLift, Lie > .3 ? 0 : Math.Max(WipeSide != 0 ? 4.4 : hatTip, Math.Min(9, vy * .04)), 10);
         double pull = Math.Max(-4, Math.Min(4, -vx * .05)) + (Lie > .5 ? BedSide * 3 : 0) + pomPull;   // 躺下后毛球往地面垂
         pomV += (260 * (pull - PomX) - 9 * pomV) * dt;
@@ -603,6 +611,9 @@ class Pet
     // ---------- 屏幕 ----------
     public void SetZones(List<Zone> list)
     {
+        bool same = list.Count == zones.Count;
+        for (int i = 0; same && i < list.Count; i++) same = list[i].Busy == zones[i].Busy;
+        if (!same) walls++;
         zones = list;
         cliffs.Clear();
         for (int i = 0; i < list.Count; i++)
@@ -636,11 +647,11 @@ class Pet
         return best;
     }
 
-    // 左边或右边紧挨着、并且中间真的连通的屏幕
+    // 左边或右边紧挨着、并且中间真的连通的屏幕。被全屏占着的当作没有
     Zone Beside(Zone z, int side)
     {
         foreach (var n in zones)
-            if (n != z && Math.Abs(side > 0 ? n.L - z.R : n.R - z.L) < 4 && n.Top < z.Floor - 60 && z.Top < n.Floor - 60) return n;
+            if (n != z && !n.Busy && Math.Abs(side > 0 ? n.L - z.R : n.R - z.L) < 4 && n.Top < z.Floor - 60 && z.Top < n.Floor - 60) return n;
         return null;
     }
 
@@ -683,7 +694,7 @@ class Pet
             more = false;
             foreach (var n in zones)
             {
-                if (n.Floor < Y - Step) continue;             // 比它高的屏幕底部，侧面就是墙
+                if (n.Floor < Y - Step || n.Busy) continue;   // 比它高的屏幕底部，侧面就是墙；全屏的那块也不过去
                 if (Math.Abs(n.R - Left) < 4 && n.L < Left) { Left = n.L; more = true; }
                 if (Math.Abs(n.L - Right) < 4 && n.R > Right) { Right = n.R; more = true; }
             }
@@ -1158,6 +1169,7 @@ class Pet
     IEnumerable<int> WalkTo(double x, double speed)
     {
         double lo = Lo, hi = Math.Max(lo, Hi), c = carried;
+        int seen = walls;
         x = Math.Max(lo, Math.Min(hi, x));
         double dir = Math.Sign(x - X);
         tTurn = dir; walking = true;
@@ -1168,6 +1180,7 @@ class Pet
             X += dir * s; Phase += s * .34;
             yield return 0;
             x += carried - c; c = carried;
+            if (seen != walls) { seen = walls; x = Math.Max(Lo, Math.Min(Math.Max(Lo, Hi), x)); }     // 走到一半，那边全屏了
         }
         walking = false;
     }
@@ -2712,6 +2725,124 @@ class Pet
         while (Airborne) yield return 0;
         if (On != null && On.Id < 0) On = null;
         if (On == null) foreach (var _ in WalkTo(edge + dir * (90 + rnd.Next(160)), WalkSpeed * 1.5)) yield return 0;
+    }
+
+    // ---------- 这块屏幕全屏了，换到别的屏幕 ----------
+    // 从第 here 块屏幕该躲到哪一块：先挑紧挨着的，没有就挑最近的，都全屏了是 -1
+    public int Refuge(int here)
+    {
+        if (here < 0 || here >= zones.Count) return -1;
+        var z = zones[here];
+        int best = -1;
+        double near = double.MaxValue;
+        for (int i = 0; i < zones.Count; i++)
+        {
+            var n = zones[i];
+            if (i == here || n.Busy) continue;
+            double d = Math.Max(0, Math.Max(n.L - z.R, z.L - n.R)) + Math.Max(0, Math.Max(n.Top - z.Floor, z.Top - n.Floor)) + 10000;
+            if (Beside(z, 1) == n) d = z.R - X;
+            if (Beside(z, -1) == n) d = X - z.L;
+            if (d < near) { near = d; best = i; }
+        }
+        return best;
+    }
+
+    // 左右挨着的，从那条边上进来；不挨着的，从上面掉下来
+    public void Flee(int here, int there)
+    {
+        if (here < 0 || there < 0 || here >= zones.Count || there >= zones.Count) return;
+        var z = zones[here];
+        var n = zones[there];
+        int d = Beside(z, 1) == n ? 1 : Beside(z, -1) == n ? -1 : 0;
+        Interrupt();
+        On = null; HoldId = 0; Hanging = air = lost = startle = thrown = false;
+        VX = VY = spinA = spinV = spun = lastFall = 0;
+        Lie = Rise = Sink = Lean = Tilt = HatDown = ArmL = ArmR = WalkAmt = Kick = 0;
+        Bits.Clear();
+        Door = n;
+        if (d == 0)
+        {
+            X = n.L + (n.R - n.L) * (.3 + .4 * rnd.NextDouble()); Y = n.Top + Step + 2;
+            Shift = 0;
+            Sense();
+            Drop(0, 0);
+        }
+        else
+        {
+            X = d > 0 ? n.L + HalfW + 1 : n.R - HalfW - 1; Y = Ground = n.Floor;
+            Shift = -d * (HalfW + 31);
+            Sense();
+            Coming = true;
+            act = (rnd.Next(3) == 0 ? PeekIn(d) : RunIn(d)).GetEnumerator();
+        }
+        prevX = wasX = X + Shift; prevY = wasY = Y;
+    }
+
+    // 往里挪 s：先把露在外面的那截走完，再真的走
+    void Enter(int d, double s)
+    {
+        double k = Math.Min(s, Math.Max(0, -Shift * d));
+        Shift += d * k;
+        if (Math.Abs(Shift) < .01) Shift = 0;
+        X += d * (s - k);
+    }
+
+    // 从屏幕边上小跑进来，刹住，回头看一眼。d：往哪边跑
+    IEnumerable<int> RunIn(int d)
+    {
+        Coming = true;
+        tTurn = Turn = d; walking = true; tLean = d * 1.5; gazeX = d;
+        double puff = 26;
+        for (double gone = 0; gone < 112; )
+        {
+            double s = 84 * dt;
+            Enter(d, s); gone += s; Phase += s * .3;
+            tArmL = .3 + .25 * Math.Sin(Phase); tArmR = .3 - .25 * Math.Sin(Phase);
+            if (gone > puff) { puff += 22; Bits.Add(new Bit { Dust = true, Stay = true, X = -d * 14, Y = -2, VX = -d * 14, VY = -12, Life = .35 }); }
+            yield return 0;
+        }
+        walking = false; tLean = -d * 2; tArmL = tArmR = .6; tSink = 2;       // 刹车，往前滑一小段
+        double n = 0;
+        for (double v = 84; v > 0; v -= 260 * dt)
+        {
+            Enter(d, v * dt); n += dt;
+            if (n > .06) { n = 0; Bits.Add(new Bit { Dust = true, Stay = true, X = d * 14, Y = -2, VX = d * 22, VY = -14 - rnd.NextDouble() * 8, Life = .3 }); }
+            yield return 0;
+        }
+        tLean = 0; tSink = 0; tArmL = tArmR = 0; gazeX = 0;
+        foreach (var _ in Wait(.35)) yield return 0;
+        foreach (var _ in LookBack(d)) yield return 0;
+    }
+
+    // 先从屏幕边上探出半个身子左右看看，再蹦进来
+    IEnumerable<int> PeekIn(int d)
+    {
+        Coming = true;
+        tTurn = Turn = d; gazeX = d; walking = true;
+        for (double gone = 0; gone < 34; ) { double s = 40 * dt; Enter(d, s); gone += s; Phase += s * .34; yield return 0; }
+        walking = false; tEye = 1.2;
+        foreach (var _ in Wait(.45)) yield return 0;
+        gazeX = -d; foreach (var _ in Wait(.4)) yield return 0;
+        gazeX = d; foreach (var _ in Wait(.5)) yield return 0;
+        tEye = 1; tArmL = tArmR = .8; tSink = 4;
+        foreach (var _ in Wait(.14)) yield return 0;
+        tSink = 0; Sink = 0; VY = -Math.Sqrt(2 * Gravity * 16);
+        do { Enter(d, 62 * dt); yield return 0; } while (Airborne);
+        tArmL = tArmR = 0; gazeX = 0;
+        foreach (var _ in Wait(.25)) yield return 0;
+        foreach (var _ in WalkTo(X + d * 34, WalkSpeed * 1.6)) yield return 0;
+        foreach (var _ in LookBack(d)) yield return 0;
+    }
+
+    // 回头看看那边，没事，转回来
+    IEnumerable<int> LookBack(int d)
+    {
+        tTurn = -d; gazeX = -d; tEye = 1.2;
+        foreach (var _ in Wait(1.3)) yield return 0;
+        tTurn = 0; gazeX = 0; tEye = 1; tSink = 2;
+        foreach (var _ in Wait(.3)) yield return 0;
+        tSink = 0;
+        foreach (var _ in Wait(.5)) yield return 0;
     }
 
     void ClimbPose()
