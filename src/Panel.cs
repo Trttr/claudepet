@@ -14,6 +14,7 @@ class Choices
     public Tint Phones = Tint.FromRgb(0xF0, 0xDF, 0xC2);
     public int From = 23 * 60, To = 5 * 60;                   // 早睡提醒的时间段，从零点起多少分钟，可以跨过半夜
     public bool TwoScreens;
+    public string Off = ",";                                  // 哪些动作不让它自己做，写法见 Pet.Off
     public Func<string, bool> Can = s => true;
     public Action<string> Do = s => { };
     public Action<string> Changed = s => { };
@@ -38,8 +39,22 @@ class Choices
         From = Minutes("from", From); To = Minutes("to", To);
         if (From == To) { From = 23 * 60; To = 5 * 60; }
         Phones = Settings.GetColor("phones", Phones);
+        Off = Settings.Get("off", ",");
+        if (Off == "") Off = ",";
         string lang = Settings.Get("lang", Words.Lang);
         Words.Lang = lang == "en" ? "en" : "zh";
+    }
+
+    // 听歌和拔时间就是「跟听音乐」和「早睡提醒」，两边是同一个开关
+    public bool Ok(string what) { return what == "listen" ? Tune : what == "clock" ? Remind : Off.IndexOf("," + what + ",") < 0; }
+
+    // 开关一个动作，返回改了哪一项设置
+    public string Flip(string what)
+    {
+        if (what == "listen") { Tune = !Tune; return "tune"; }
+        if (what == "clock") { Remind = !Remind; return "remind"; }
+        Off = Ok(what) ? Off + what + "," : Off.Replace("," + what + ",", ",");
+        return "off";
     }
 
     public void Save(string name)
@@ -56,6 +71,7 @@ class Choices
             case "update": Settings.Set(name, Updates ? "1" : "0"); break;
             case "phones": Settings.Set(name, Phones); break;
             case "lang": Settings.Set(name, Words.Lang); break;
+            case "off": Settings.Set(name, Off); break;
         }
     }
 }
@@ -262,11 +278,45 @@ partial class PixelPanel : PixelPage
 
     void Actions(Pix g)
     {
-        g.Text(Words.T("让它去做"), Pix.Faint, 9, 50);
-        Grid(g, Tasks(), 65);
+        if (picking) g.Text(Words.T("启用的动作"), Pix.Faint, 9, 49);
+        Button(g, Words.T(picking ? "完成" : "管理"), Wide - 60, 46, 52, 17, true, () => picking = !picking);
+        if (picking) Pick(g, Tasks(), 65); else Ask(g, Tasks(), 65);
         int y = 71 + Rows * 24;
         g.Text(Words.T("雪人"), Pix.Faint, 9, y);
         Grid(g, new List<string[]> { new[] { "融化", "melt" }, new[] { "打包", "pack" }, new[] { "展开", "unpack" } }, y + 15);
+    }
+
+    // 选哪些动作它可以自己做：亮的会做，灰的不会
+    bool picking;
+    void Pick(Pix g, List<string[]> list, int top)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            string what = list[i][1];
+            var r = new Rectangle(8 + i % 3 * 79, top + i / 3 * 24, 76, 21);
+            bool on = my.Ok(what);
+            g.Block(on ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+            g.Fill(on ? Pix.Clay : Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+            g.Center(Words.T(list[i][0]), on ? Pix.White : Pix.Faint, r);
+            Hot(r, () => Set(my.Flip(what)));
+        }
+    }
+
+    // 点一下就做。启用的底边是橙色，没启用的灰着，点了也会做
+    void Ask(Pix g, List<string[]> list, int top)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            string what = list[i][1];
+            var r = new Rectangle(8 + i % 3 * 79, top + i / 3 * 24, 76, 21);
+            bool on = my.Ok(what), hot = Over(r);
+            int low = Down(r) ? 1 : 0;                        // 按下去矮一格
+            g.Block(on || hot ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height);
+            g.Fill(on ? Pix.Clay : Pix.Edge, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+            g.Fill(on || hot ? Pix.White : Pix.Card, r.X + 1, r.Y + 1 + low, r.Width - 2, r.Height - 4);
+            g.Center(Words.T(list[i][0]), on || hot ? Pix.Ink : Pix.Faint, new Rectangle(r.X, r.Y + low, r.Width, r.Height - 2));
+            Hot(r, () => my.Do(what));
+        }
     }
 
     void Grid(Pix g, List<string[]> list, int top)

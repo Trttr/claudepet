@@ -67,6 +67,11 @@ func actions() {
         }
     }
 
+    // 关掉的动作不会自己做，点了还是会做
+    p = world(8); p.Off = ",walk,climb,cross,skate,jump,sleep,wave,code,fish,roast,read,snow,"; var busy = false
+    run(p, 10); run(p, 3600, each: { busy = busy || p.Rod > 0 || p.Lap > 0 || p.InBed || p.Skates || p.Chair || p.Logs > 0 || p.Building || p.Hanging }); check(!busy, "关掉的动作还在做")
+    p.Do("fish"); check(run(p, 20, until: { p.Rod > 0 }), "关掉以后点了也不做")
+
     // 烤棉花糖：两种结局，最后火堆收走
     for burn in 0...1 {
         for seed in 1...3 {

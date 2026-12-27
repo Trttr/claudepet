@@ -97,7 +97,11 @@ final class Program: NSObject, NSApplicationDelegate {
         pet.Music = ear.Music; pet.Beat = ear.Beat; pet.Loud = ear.Loud
         pet.Update(dt)
         placeLitter()
-        if let book, PixelBook.Flow(dt) { book.Redraw() }      // 图鉴里的炫彩慢慢流动
+        let fast = book?.Fast == true || log?.Moving == true      // 图鉴里的炫彩慢慢流动，乱码跳得快
+        if fast || book != nil, PixelBook.Flow(dt, fast) {
+            if let b = book, b.Moving { b.Redraw() }
+            if let l = log, l.Moving { l.Redraw() }
+        }
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt
@@ -276,7 +280,7 @@ final class Program: NSObject, NSApplicationDelegate {
         my.Changed = { [unowned self] in apply($0) }
         px = my.Size
         for s in ["hat", "tune", "phones"] { apply(s) }
-        pet.Calm = my.Calm
+        pet.Calm = my.Calm; pet.Off = my.Off
     }
 
     private func apply(_ what: String) {
@@ -285,6 +289,7 @@ final class Program: NSObject, NSApplicationDelegate {
         case "hat": pet.Hat = my.Hat
         case "tune": ear.On = my.Tune
         case "calm": pet.Calm = my.Calm; pet.Interrupt()
+        case "off": pet.Off = my.Off
         case "phones": Art.PaintPhones(my.Phones)
         case "startup": Startup.On = my.Startup; my.Startup = Startup.On
         default: break

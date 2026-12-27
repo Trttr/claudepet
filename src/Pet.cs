@@ -872,6 +872,21 @@ class Pet
     }
 
     // ---------- 行为 ----------
+    // 哪些动作不让它自己做：",snow,fish," 这样写。点了让它做还是会做
+    public string Off = ",";
+    bool Ok(string what) { return Off.IndexOf("," + what + ",") < 0; }
+
+    // 0~41 散步，42~65 发呆，66~73 跳，74~81 发呆，82~87 睡，88~91 滑雪橇，后面是别的。抽到关掉的就重抽
+    int Roll()
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            int r = rnd.Next(100);
+            if (r < 42 ? Ok("walk") : r < 66 ? true : r < 74 ? Ok("jump") : r < 82 ? true : r < 88 ? Ok("sleep") : r < 92 ? Ok("skate") : true) return r;
+        }
+        return 50;
+    }
+
     IEnumerable<int> Next()
     {
         done++; free = false;
@@ -880,12 +895,12 @@ class Pet
         if (News && newsIn <= 0) return Tell();
         if (wearing && !Music) return TakeOff();
         if (Music && (!wearing || rnd.Next(100) < (Calm ? 85 : 28))) return Listen(12 + rnd.NextDouble() * 14, false);
-        if (Calm) { if (codeIn < 0 && rnd.Next(6) == 0) return Code(); if (readIn < 0 && rnd.Next(6) == 0) return Reading(); if (fishIn < 0 && rnd.Next(6) == 0) return GoFishing(); if (rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
+        if (Calm) { if (codeIn < 0 && Ok("code") && rnd.Next(6) == 0) return Code(); if (readIn < 0 && Ok("read") && rnd.Next(6) == 0) return Reading(); if (fishIn < 0 && Ok("fish") && rnd.Next(6) == 0) return GoFishing(); if (Ok("sleep") && rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
         if (Late && nudgeIn <= 0 && Clocks.Count > 0) return Nudge();
         int r = rnd.Next(100);
-        if (done == 2 || done == 3 || r < (On != null ? 40 : 22)) return Explore();
-        if (On == null && rnd.Next(100) < 12 && (Beside(ZoneAt(X, Y), -1) ?? Beside(ZoneAt(X, Y), 1)) != null) return Cross();
-        r = rnd.Next(100);
+        if (Ok("climb") && (done == 2 || done == 3 || r < (On != null ? 40 : 22))) return Explore();
+        if (Ok("cross") && On == null && rnd.Next(100) < 12 && (Beside(ZoneAt(X, Y), -1) ?? Beside(ZoneAt(X, Y), 1)) != null) return Cross();
+        r = Roll();
         free = r < 82;
         if (r < 42) return Stroll();
         if (r < 66) return Idle(2 + rnd.NextDouble() * 4);
@@ -893,12 +908,14 @@ class Pet
         if (r < 82) return Idle(2 + rnd.NextDouble() * 4);
         if (r < 88) return Sleep(15 + rnd.NextDouble() * 15);
         if (r < 92) return Skate();
-        if (codeIn < 0 && rnd.Next(100) < 45) return Code();
-        if (fishIn < 0 && rnd.Next(100) < 60) return GoFishing();
-        if (roastIn < 0 && rnd.Next(100) < 60) return Roasting();
-        if (readIn < 0 && rnd.Next(100) < 60) return Reading();
-        if (Scene != null || Globe != null || r < 95 && snowIn > 0) return Wave();
-        return snowIn < 0 ? BuildSnowman() : Wave();
+        if (codeIn < 0 && Ok("code") && rnd.Next(100) < 45) return Code();
+        if (fishIn < 0 && Ok("fish") && rnd.Next(100) < 60) return GoFishing();
+        if (roastIn < 0 && Ok("roast") && rnd.Next(100) < 60) return Roasting();
+        if (readIn < 0 && Ok("read") && rnd.Next(100) < 60) return Reading();
+        if (snowIn < 0 && Ok("snow") && Scene == null && Globe == null) return BuildSnowman();
+        if (Ok("wave")) return Wave();
+        free = true;
+        return Idle(3);
     }
 
     // 有新版本：一阵风把一封信拍在脸上，掀开偷看，看不懂，塞回去举给你看，蹦几下，再收起来
@@ -2662,10 +2679,10 @@ class Pet
         {
             int d = rnd.Next(2) * 2 - 1;
             if (!Reachable(On, d)) d = -d;
-            return Reachable(On, d) ? Edge(d, false) : Stroll();
+            return Reachable(On, d) ? Edge(d, false) : Ok("walk") ? Stroll() : Idle(3);
         }
         var can = Plats.FindAll(p => CanClimb(p, -1) || CanClimb(p, 1));
-        if (can.Count == 0) return Stroll();
+        if (can.Count == 0) return Ok("walk") ? Stroll() : Idle(3);
         var t = can[rnd.Next(can.Count)];
         bool left = CanClimb(t, -1) && (!CanClimb(t, 1) || Math.Abs(t.L - X) < Math.Abs(t.R - X));
         return ClimbUp(t, left ? -1 : 1);

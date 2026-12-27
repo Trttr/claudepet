@@ -1,6 +1,6 @@
 # BrickPet Mac 版
 
-住在 Mac 桌面上的像素小宠物。从 [Windows 版](../README.md) 1.6 移植，动作、画面、图鉴和设置都一样。
+住在 Mac 桌面上的像素小宠物。从 [Windows 版](../README.md) 1.6.1 移植，动作、画面、图鉴和设置都一样。
 
 [English](#english)
 

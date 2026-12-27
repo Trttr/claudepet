@@ -440,7 +440,12 @@ class Program
         pet.Music = ear.Music; pet.Beat = ear.Beat; pet.Loud = ear.Loud;
         pet.Update(dt);
         PlaceLitter();
-        if (book != null && PixelBook.Flow(dt)) book.Redraw();                   // 图鉴里的炫彩慢慢流动
+        bool fast = book != null && book.Fast || log != null && log.Moving;       // 图鉴里的炫彩慢慢流动，乱码跳得快
+        if ((fast || book != null) && PixelBook.Flow(dt, fast))
+        {
+            if (book != null && book.Moving) book.Redraw();
+            if (log != null && log.Moving) log.Redraw();
+        }
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;
@@ -518,7 +523,7 @@ class Program
         my.Changed = Apply;
         px = my.Size;
         foreach (string s in new[] { "hat", "tune", "phones" }) Apply(s);
-        pet.Calm = my.Calm;
+        pet.Calm = my.Calm; pet.Off = my.Off;
     }
 
     void Apply(string what)
@@ -529,6 +534,7 @@ class Program
             case "hat": pet.Hat = my.Hat; break;
             case "tune": ear.On = my.Tune; break;
             case "calm": pet.Calm = my.Calm; pet.Interrupt(); break;
+            case "off": pet.Off = my.Off; break;
             case "phones": Art.PaintPhones(my.Phones); break;
             case "startup": Startup.On = my.Startup; my.Startup = Startup.On; break;
         }

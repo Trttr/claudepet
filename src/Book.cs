@@ -208,7 +208,7 @@ class PixelBook : PixelPage
     int chosen = -1;
     bool plain;                                               // 选中的那种看原来的颜色
     static double phase, wait;
-    static bool fuzzy;                                        // 正开着乱码那一页
+    bool fuzzy;                                        // 正开着乱码那一页
 
     // 缺失贴图的名字和介绍：一堆符号和字母一直在变，每个各按各的快慢；问号和感叹号不动，看着像一句话。
     // 宽窄不一样，所以每个占固定的一格，整行不会晃
@@ -236,8 +236,7 @@ class PixelBook : PixelPage
             for (int k = 0; k < runs[i]; k++)
             {
                 at++;
-                double speed = 5 + at * 37 % 11 * 1.9;        // 一秒变几次：5 到 24，挨着的都不一样
-                int step = (int)(phase * speed + at * .37) % 9973, n = at * 131 + step * 197 + step * step % 89 * 7;
+                int n = Dice(at);
                 string one = Slip(at);
                 if (one == "") one = n % 5 < 2 ? Signs[n / 5 % Signs.Length] : Abc[n / 5 % Abc.Length];
                 g.Text(one, Pix.Ink, x + (9 - g.Wide(one)) / 2, y);
@@ -248,13 +247,39 @@ class PixelBook : PixelPage
         }
     }
 
-    // 每过一小会儿往前流一格；一条炫彩都没有就不用重画
-    public static bool Flow(double dt)
+    // 把文字里的 ~~~~~~ 换成正在跳的乱码。单数位放符号、双数位放一样宽的字母，后面的字就不会左右晃
+    static readonly string[] Same = { "A", "B", "C", "D", "E", "F", "G", "H", "K", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "X", "Y", "Z" };
+    public static string Mess(string s, int from)
+    {
+        int i = s.IndexOf("~~~~~~");
+        if (i < 0) return s;
+        string mid = "";
+        for (int k = 0; k < 6; k++)
+        {
+            int n = Dice(from + k);
+            mid += k % 2 == 0 ? Signs[n % Signs.Length] : Same[n % Same.Length];
+        }
+        return s.Substring(0, i) + mid + s.Substring(i + 6);
+    }
+
+    // 第 at 个字符现在该是什么：每个有自己的速度，一秒变 5 到 24 次
+    static int Dice(int at)
+    {
+        double speed = 5 + at * 37 % 11 * 1.9;
+        int step = (int)(phase * speed + at * .37) % 9973;
+        return at * 131 + step * 197 + step * step % 89 * 7;
+    }
+
+    public bool Moving { get { return fuzzy || Basket.Shinies > 0; } }
+    public bool Fast { get { return fuzzy; } }
+
+    // 每过一小会儿往前流一格，到时候了就该重画。fast：有乱码，要跳得快
+    public static bool Flow(double dt, bool fast)
     {
         wait += dt;
-        if (wait < (fuzzy ? .03 : .12)) return false;
+        if (wait < (fast ? .03 : .12)) return false;
         phase += wait; wait = 0;
-        return fuzzy || Basket.Shinies > 0;
+        return true;
     }
 
     public PixelBook(double dpi) : base("图鉴", dpi)

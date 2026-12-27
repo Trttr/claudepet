@@ -17,8 +17,8 @@ class Log: Obj {
     var Lines: [String] {
         return Words.Lang == "en" ? self.En : self.Zh
     }
-    // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
-    static let all: [Log] = [with(Log()) { o in o.V = Version(1, 6, 0); o.Day = "2026.12.27"; o.Zh = ["新增手绘鱼、斗鸡眼鱼和缺失贴图。", "钓到的东西有 1% 的机会是炫彩的。"]; o.En = ["New catches: hand-drawn fish, cross-eyed fish and missing texture.", "Catches have a 1% chance to be shiny."]; o.Joke = ["缺失贴图不是 Bug，我们查过了。", "The missing texture is not a bug. We checked."] }, with(Log()) { o in o.V = Version(1, 5, 0); o.Day = "2026.12.26"; o.Zh = ["新增烤棉花糖。", "新增看书。", "听歌时节拍更准。", "滑雪橇撞墙更流畅。"]; o.En = ["New: roasting marshmallows.", "New: reading.", "Nods more accurately to music.", "Smoother sled crashes."]; o.Joke = ["书拿反了不影响理解，反正都没看懂。", "Holding the book upside down made no difference."] }, with(Log()) { o in o.V = Version(1, 4, 5); o.Day = "2026.12.26"; o.Zh = ["优化抚摸的动作。"]; o.En = ["Improved the stroking animation."]; o.Joke = ["脖子可以休息了，虽然它没有脖子。", "Its neck can rest now. It does not have one."] }, with(Log()) { o in o.V = Version(1, 4, 4); o.Day = "2026.12.26"; o.Zh = ["修复从 Gitee 下载较慢时更新失败。"]; o.En = ["Fixed updates failing when Gitee is slow."]; o.Joke = ["上一版的路绕得有点远。", "The last detour was a little too long."] }, with(Log()) { o in o.V = Version(1, 4, 3); o.Day = "2026.12.25"; o.Zh = ["连不上 GitHub 时，改用 Gitee 更新。", "更新文件增加签名检查。"]; o.En = ["Updates use Gitee when GitHub is unreachable.", "Update files are now signed."]; o.Joke = ["本次更新绕了一点路。", "This update took a small detour."] }, with(Log()) { o in o.V = Version(1, 4, 2); o.Day = "2026.12.25"; o.Zh = ["改名为 BrickPet。", "设置新增关于页，标签页重新排序。", "修复托盘菜单有时打不开。"]; o.En = ["Renamed to BrickPet.", "Settings: added an About page and new tab order.", "Fixed the tray menu closing by itself."]; o.Joke = ["托盘菜单已接受批评教育。", "The tray menu has been spoken to."] }, with(Log()) { o in o.V = Version(1, 4, 1); o.Day = "2026.12.25"; o.Zh = ["新增更新日志。", "优化性能，修复了一些小问题。"]; o.En = ["Added a changelog.", "Better performance and minor fixes."]; o.Joke = ["另外，开发者今晚吃的是寿司。", "Also, the developer had sushi tonight."] }, with(Log()) { o in o.V = Version(1, 4, 0); o.Day = "2026.12.25"; o.Zh = ["新增图鉴，记录钓到过的鱼。", "新增 19 种鱼，共 39 种。", "写代码会思考，构建有成功也有失败。", "优化钓鱼的动作和节奏。", "界面语言默认跟随系统。"]; o.En = ["Added a fish log.", "19 more kinds of fish, 39 in total.", "Coding builds can now pass or fail.", "Improved fishing animations and timing.", "The language follows Windows by default."]; o.Joke = ["修复了可能会被修复的问题。", "Fixed problems that might get fixed."] }, with(Log()) { o in o.V = Version(1, 3, 0); o.Day = "2026.12.25"; o.Zh = ["有新版本时，宠物会收到一封信。", "新的钓鱼姿势，钓到后会举起展示。"]; o.En = ["A letter arrives when there is an update.", "New fishing poses."]; o.Joke = ["信是风送的，省了邮费。", "The wind delivers the letters. No postage needed."] }, with(Log()) { o in o.V = Version(1, 2, 0); o.Day = "2026.12.25"; o.Zh = ["新增钓鱼，共 20 种鱼。"]; o.En = ["Added fishing, with 20 kinds of fish."]; o.Joke = ["没有鱼参与本次测试。", "No fish took part in testing."] }, with(Log()) { o in o.V = Version(1, 1, 0); o.Day = "2026.12.25"; o.Zh = ["新增检查更新和一键更新。", "新增开机启动。", "英文和数字换用新的像素字体。", "修复多显示器的一些问题。"]; o.En = ["Added update check and one-click update.", "Added an option to start with Windows.", "New pixel font for English text and numbers.", "Fixed some problems with multiple monitors."]; o.Joke = ["从这一版开始可以自动更新，除了更新到这一版。", "You can now update to any version except this one."] }, with(Log()) { o in o.V = Version(1, 0, 0); o.Day = "2026.12.24"; o.Zh = ["第一个版本。"]; o.En = ["First release."]; o.Joke = ["没有修复任何问题，因为之前没有问题。", "No bugs fixed, because there were none before."] }]
+    // ~~~~~~ 显示成一直在跳的乱码。发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
+    static let all: [Log] = [with(Log()) { o in o.V = Version(1, 6, 1); o.Day = "2026.12.27"; o.Zh = ["每个动作都可以单独启用或关闭。"]; o.En = ["Each action can be turned on or off."]; o.Joke = ["被关掉的动作已经带薪休假。", "Actions you turn off are on paid leave."] }, with(Log()) { o in o.V = Version(1, 6, 0); o.Day = "2026.12.27"; o.Zh = ["新增手绘鱼、斗鸡眼鱼和 ~~~~~~。", "钓到的东西有 1% 的机会是炫彩的。"]; o.En = ["New catches: hand-drawn fish, cross-eyed fish and ~~~~~~", "Catches have a 1% chance to be shiny."]; o.Joke = ["「~~~~~~」不是 Bug，我们查过了。", "We checked. It is not a bug: ~~~~~~"] }, with(Log()) { o in o.V = Version(1, 5, 0); o.Day = "2026.12.26"; o.Zh = ["新增烤棉花糖。", "新增看书。", "听歌时节拍更准。", "滑雪橇撞墙更流畅。"]; o.En = ["New: roasting marshmallows.", "New: reading.", "Nods more accurately to music.", "Smoother sled crashes."]; o.Joke = ["书拿反了不影响理解，反正都没看懂。", "Holding the book upside down made no difference."] }, with(Log()) { o in o.V = Version(1, 4, 5); o.Day = "2026.12.26"; o.Zh = ["优化抚摸的动作。"]; o.En = ["Improved the stroking animation."]; o.Joke = ["脖子可以休息了，虽然它没有脖子。", "Its neck can rest now. It does not have one."] }, with(Log()) { o in o.V = Version(1, 4, 4); o.Day = "2026.12.26"; o.Zh = ["修复从 Gitee 下载较慢时更新失败。"]; o.En = ["Fixed updates failing when Gitee is slow."]; o.Joke = ["上一版的路绕得有点远。", "The last detour was a little too long."] }, with(Log()) { o in o.V = Version(1, 4, 3); o.Day = "2026.12.25"; o.Zh = ["连不上 GitHub 时，改用 Gitee 更新。", "更新文件增加签名检查。"]; o.En = ["Updates use Gitee when GitHub is unreachable.", "Update files are now signed."]; o.Joke = ["本次更新绕了一点路。", "This update took a small detour."] }, with(Log()) { o in o.V = Version(1, 4, 2); o.Day = "2026.12.25"; o.Zh = ["改名为 BrickPet。", "设置新增关于页，标签页重新排序。", "修复托盘菜单有时打不开。"]; o.En = ["Renamed to BrickPet.", "Settings: added an About page and new tab order.", "Fixed the tray menu closing by itself."]; o.Joke = ["托盘菜单已接受批评教育。", "The tray menu has been spoken to."] }, with(Log()) { o in o.V = Version(1, 4, 1); o.Day = "2026.12.25"; o.Zh = ["新增更新日志。", "优化性能，修复了一些小问题。"]; o.En = ["Added a changelog.", "Better performance and minor fixes."]; o.Joke = ["另外，开发者今晚吃的是寿司。", "Also, the developer had sushi tonight."] }, with(Log()) { o in o.V = Version(1, 4, 0); o.Day = "2026.12.25"; o.Zh = ["新增图鉴，记录钓到过的鱼。", "新增 19 种鱼，共 39 种。", "写代码会思考，构建有成功也有失败。", "优化钓鱼的动作和节奏。", "界面语言默认跟随系统。"]; o.En = ["Added a fish log.", "19 more kinds of fish, 39 in total.", "Coding builds can now pass or fail.", "Improved fishing animations and timing.", "The language follows Windows by default."]; o.Joke = ["修复了可能会被修复的问题。", "Fixed problems that might get fixed."] }, with(Log()) { o in o.V = Version(1, 3, 0); o.Day = "2026.12.25"; o.Zh = ["有新版本时，宠物会收到一封信。", "新的钓鱼姿势，钓到后会举起展示。"]; o.En = ["A letter arrives when there is an update.", "New fishing poses."]; o.Joke = ["信是风送的，省了邮费。", "The wind delivers the letters. No postage needed."] }, with(Log()) { o in o.V = Version(1, 2, 0); o.Day = "2026.12.25"; o.Zh = ["新增钓鱼，共 20 种鱼。"]; o.En = ["Added fishing, with 20 kinds of fish."]; o.Joke = ["没有鱼参与本次测试。", "No fish took part in testing."] }, with(Log()) { o in o.V = Version(1, 1, 0); o.Day = "2026.12.25"; o.Zh = ["新增检查更新和一键更新。", "新增开机启动。", "英文和数字换用新的像素字体。", "修复多显示器的一些问题。"]; o.En = ["Added update check and one-click update.", "Added an option to start with Windows.", "New pixel font for English text and numbers.", "Fixed some problems with multiple monitors."]; o.Joke = ["从这一版开始可以自动更新，除了更新到这一版。", "You can now update to any version except this one."] }, with(Log()) { o in o.V = Version(1, 0, 0); o.Day = "2026.12.24"; o.Zh = ["第一个版本。"]; o.En = ["First release."]; o.Joke = ["没有修复任何问题，因为之前没有问题。", "No bugs fixed, because there were none before."] }]
 
     // 从新到旧。比现在新的只有 GitHub 上那一个
     static func Pages() -> [Log] {
@@ -77,6 +77,16 @@ class PixelLog: PixelPage {
     var pages: [Log] = []
     var page: Int = 0
 
+    // 这一页有没有乱码在跳
+    var Moving: Bool {
+        for t in self.pages[self.page].Lines {
+            if t.IndexOf("~~~~~~") >= 0 {
+                return true
+            }
+        }
+        return self.pages[self.page].Fun.IndexOf("~~~~~~") >= 0
+    }
+
     init(_ dpi: Double) {
         super.init("更新日志", dpi)
         self.Wide = 300
@@ -123,7 +133,7 @@ class PixelLog: PixelPage {
             return
         }
         g.Fill(Pix.Edge, 8, self.High - 21, self.Wide - 16, 1)
-        self.Small(l.Fun, Pix.Faint, 10, self.High - 15)
+        self.Small(PixelBook.Mess(l.Fun, 40), Pix.Faint, 10, self.High - 15)
     }
 
     // 返回最下面到哪了
@@ -131,7 +141,7 @@ class PixelLog: PixelPage {
         var y: Int = PixelLog.Head
         var n: Int = 0
         for s in l.Lines {
-            var lines: [String] = PixelBook.Wrap(g, s, self.Wide - 32)
+            var lines: [String] = PixelBook.Wrap(g, PixelBook.Mess(s, 20), self.Wide - 32)
             if n + lines.Count > PixelLog.Most {
                 break
             }

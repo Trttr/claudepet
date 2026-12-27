@@ -14,6 +14,7 @@ class Choices: Obj {
     var From: Int = 23 * 60
     var To: Int = 5 * 60   // 早睡提醒的时间段，从零点起多少分钟，可以跨过半夜
     var TwoScreens: Bool = false
+    var Off: String = ","   // 哪些动作不让它自己做，写法见 Pet.Off
     var Can: ((String) -> Bool)! = { (s: String) -> Bool in true }
     var Do: ((String) -> Void)! = { (s: String) -> Void in
 
@@ -46,8 +47,31 @@ class Choices: Obj {
             self.To = 5 * 60
         }
         self.Phones = Settings.GetColor("phones", self.Phones)
+        self.Off = Settings.Get("off", ",")
+        if self.Off == "" {
+            self.Off = ","
+        }
         var lang: String = Settings.Get("lang", Words.Lang)
         Words.Lang = lang == "en" ? "en" : "zh"
+    }
+
+    // 听歌和拔时间就是「跟听音乐」和「早睡提醒」，两边是同一个开关
+    func Ok(_ what: String) -> Bool {
+        return what == "listen" ? self.Tune : what == "clock" ? self.Remind : self.Off.IndexOf("," + what + ",") < 0
+    }
+
+    // 开关一个动作，返回改了哪一项设置
+    func Flip(_ what: String) -> String {
+        if what == "listen" {
+            self.Tune = !self.Tune
+            return "tune"
+        }
+        if what == "clock" {
+            self.Remind = !self.Remind
+            return "remind"
+        }
+        self.Off = self.Ok(what) ? self.Off + what + "," : self.Off.Replace("," + what + ",", ",")
+        return "off"
     }
 
     func Save(_ name: String) {
@@ -72,6 +96,8 @@ class Choices: Obj {
             Settings.Set(name, self.Phones)
         case "lang":
             Settings.Set(name, Words.Lang)
+        case "off":
+            Settings.Set(name, self.Off)
         default: break
         }
     }
@@ -292,11 +318,56 @@ class PixelPanel: PixelPage {
     }
 
     func Actions(_ g: Pix!) {
-        g.Text(Words.T("让它去做"), Pix.Faint, 9, 50)
-        self.Grid(g, self.Tasks(), 65)
+        if self.picking {
+            g.Text(Words.T("启用的动作"), Pix.Faint, 9, 49)
+        }
+        self.Button(g, Words.T(self.picking ? "完成" : "管理"), self.Wide - 60, 46, 52, 17, true, { () -> Void in self.picking = !self.picking })
+        if self.picking {
+            self.Pick(g, self.Tasks(), 65)
+        } else {
+            self.Ask(g, self.Tasks(), 65)
+        }
         var y: Int = 71 + self.Rows * 24
         g.Text(Words.T("雪人"), Pix.Faint, 9, y)
         self.Grid(g, [["融化", "melt"], ["打包", "pack"], ["展开", "unpack"]], y + 15)
+    }
+    // 选哪些动作它可以自己做：亮的会做，灰的不会
+    var picking: Bool = false
+
+    func Pick(_ g: Pix!, _ list: [[String]], _ top: Int) {
+        do {
+            var i: Int = 0
+            while i < list.Count {
+                var what: String = list[i][1]
+                var r: Rectangle = Rectangle(8 + i % 3 * 79, top + i / 3 * 24, 76, 21)
+                var on: Bool = self.my.Ok(what)
+                g.Block(on ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height)
+                g.Fill(on ? Pix.Clay : self.Over(r) ? Pix.White : Pix.Card, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
+                g.Center(Words.T(list[i][0]), on ? Pix.White : Pix.Faint, r)
+                self.Hot(r, { () -> Void in self.Set(self.my.Flip(what)) })
+                i += 1
+            }
+        }
+    }
+
+    // 点一下就做。启用的底边是橙色，没启用的灰着，点了也会做
+    func Ask(_ g: Pix!, _ list: [[String]], _ top: Int) {
+        do {
+            var i: Int = 0
+            while i < list.Count {
+                var what: String = list[i][1]
+                var r: Rectangle = Rectangle(8 + i % 3 * 79, top + i / 3 * 24, 76, 21)
+                var on: Bool = self.my.Ok(what)
+                var hot: Bool = self.Over(r)
+                var low: Int = self.Down(r) ? 1 : 0   // 按下去矮一格
+                g.Block(on || hot ? Pix.Ink : Pix.Edge, r.X, r.Y, r.Width, r.Height)
+                g.Fill(on ? Pix.Clay : Pix.Edge, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
+                g.Fill(on || hot ? Pix.White : Pix.Card, r.X + 1, r.Y + 1 + low, r.Width - 2, r.Height - 4)
+                g.Center(Words.T(list[i][0]), on || hot ? Pix.Ink : Pix.Faint, Rectangle(r.X, r.Y + low, r.Width, r.Height - 2))
+                self.Hot(r, { () -> Void in self.my.Do(what) })
+                i += 1
+            }
+        }
     }
 
     func Grid(_ g: Pix!, _ list: [[String]], _ top: Int) {

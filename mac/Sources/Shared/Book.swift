@@ -26,7 +26,7 @@ class PixelBook: PixelPage {
     var plain: Bool = false   // 选中的那种看原来的颜色
     static var phase: Double = 0
     static var wait: Double = 0
-    static var fuzzy: Bool = false   // 正开着乱码那一页
+    var fuzzy: Bool = false   // 正开着乱码那一页
     // 缺失贴图的名字和介绍：一堆符号和字母一直在变，每个各按各的快慢；问号和感叹号不动，看着像一句话。
     // 宽窄不一样，所以每个占固定的一格，整行不会晃
     static let Signs: [String] = ["#", "@", "%", "&", "*", "$"]
@@ -66,9 +66,7 @@ class PixelBook: PixelPage {
                     var k: Int = 0
                     while k < runs[i] {
                         at += 1
-                        var speed: Double = 5.0 + Double(at * 37 % 11) * 1.9   // 一秒变几次：5 到 24，挨着的都不一样
-                        var step: Int = Int(PixelBook.phase * speed + Double(at) * 0.37) % 9973
-                        var n: Int = at * 131 + step * 197 + step * step % 89 * 7
+                        var n: Int = PixelBook.Dice(at)
                         var one: String = PixelBook.Slip(at)
                         if one == "" {
                             one = n % 5 < 2 ? PixelBook.Signs[n / 5 % PixelBook.Signs.Length] : PixelBook.Abc[n / 5 % PixelBook.Abc.Length]
@@ -86,16 +84,50 @@ class PixelBook: PixelPage {
             }
         }
     }
+    // 把文字里的 ~~~~~~ 换成正在跳的乱码。单数位放符号、双数位放一样宽的字母，后面的字就不会左右晃
+    static let Same: [String] = ["A", "B", "C", "D", "E", "F", "G", "H", "K", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "X", "Y", "Z"]
 
-    // 每过一小会儿往前流一格；一条炫彩都没有就不用重画
-    static func Flow(_ dt: Double) -> Bool {
+    static func Mess(_ s: String, _ from: Int) -> String {
+        var i: Int = s.IndexOf("~~~~~~")
+        if i < 0 {
+            return s
+        }
+        var mid: String = ""
+        do {
+            var k: Int = 0
+            while k < 6 {
+                var n: Int = PixelBook.Dice(from + k)
+                mid += k % 2 == 0 ? PixelBook.Signs[n % PixelBook.Signs.Length] : PixelBook.Same[n % PixelBook.Same.Length]
+                k += 1
+            }
+        }
+        return s.Substring(0, i) + mid + s.Substring(i + 6)
+    }
+
+    // 第 at 个字符现在该是什么：每个有自己的速度，一秒变 5 到 24 次
+    static func Dice(_ at: Int) -> Int {
+        var speed: Double = 5.0 + Double(at * 37 % 11) * 1.9
+        var step: Int = Int(PixelBook.phase * speed + Double(at) * 0.37) % 9973
+        return at * 131 + step * 197 + step * step % 89 * 7
+    }
+
+    var Moving: Bool {
+        return self.fuzzy || Basket.Shinies > 0
+    }
+
+    var Fast: Bool {
+        return self.fuzzy
+    }
+
+    // 每过一小会儿往前流一格，到时候了就该重画。fast：有乱码，要跳得快
+    static func Flow(_ dt: Double, _ fast: Bool) -> Bool {
         PixelBook.wait += dt
-        if PixelBook.wait < (PixelBook.fuzzy ? 0.03 : 0.12) {
+        if PixelBook.wait < (fast ? 0.03 : 0.12) {
             return false
         }
         PixelBook.phase += PixelBook.wait
         PixelBook.wait = 0.0
-        return PixelBook.fuzzy || Basket.Shinies > 0
+        return true
     }
 
     init(_ dpi: Double) {
@@ -166,8 +198,8 @@ class PixelBook: PixelPage {
         var at: Int = self.High - 77
         g.Block(Pix.Edge, 6, at, self.Wide - 12, 70)
         g.Fill(Pix.White, 7, at + 1, self.Wide - 14, 68)
-        PixelBook.fuzzy = e != nil && one.Odd == 3
-        if PixelBook.fuzzy {
+        self.fuzzy = e != nil && one.Odd == 3
+        if self.fuzzy {
             PixelBook.Garble(g, PixelBook.Called, PixelBook.NoMark, 100, 14, at + 6)
         } else {
             g.Text(e == nil ? "???" : Words.T(one.Name), e == nil ? Pix.Faint : Pix.Ink, 14, at + 6)
@@ -185,8 +217,8 @@ class PixelBook: PixelPage {
             g.Map(PixelBook.Star, PixelBook.Gold, x, at + 10)
             g.Text(Words.T("炫彩") + " x" + str(rare.Count), Pix.Clay, x + 8, at + 6)
         }
-        var lines: [String] = PixelBook.Wrap(g, PixelBook.fuzzy ? "" : Notes.Of(one), self.Wide - 28)
-        if PixelBook.fuzzy {
+        var lines: [String] = PixelBook.Wrap(g, self.fuzzy ? "" : Notes.Of(one), self.Wide - 28)
+        if self.fuzzy {
             PixelBook.Garble(g, PixelBook.First, PixelBook.FirstMarks, 0, 14, at + 23)
             PixelBook.Garble(g, PixelBook.Second, PixelBook.SecondMarks, 60, 14, at + 38)
             lines.Add("")

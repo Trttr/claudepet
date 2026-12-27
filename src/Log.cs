@@ -12,12 +12,16 @@ class Log
     public string Fun { get { return Joke[Words.Lang == "en" ? 1 : 0]; } }
     public string[] Lines { get { return Words.Lang == "en" ? En : Zh; } }
 
-    // 发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
+    // ~~~~~~ 显示成一直在跳的乱码。发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
+        new Log { V = new Version(1, 6, 1), Day = "2026.12.27", Zh = new[] {
+            "每个动作都可以单独启用或关闭。" }, En = new[] {
+            "Each action can be turned on or off." },
+            Joke = new[] { "被关掉的动作已经带薪休假。", "Actions you turn off are on paid leave." } },
         new Log { V = new Version(1, 6, 0), Day = "2026.12.27", Zh = new[] {
-            "新增手绘鱼、斗鸡眼鱼和缺失贴图。", "钓到的东西有 1% 的机会是炫彩的。" }, En = new[] {
-            "New catches: hand-drawn fish, cross-eyed fish and missing texture.", "Catches have a 1% chance to be shiny." },
-            Joke = new[] { "缺失贴图不是 Bug，我们查过了。", "The missing texture is not a bug. We checked." } },
+            "新增手绘鱼、斗鸡眼鱼和 ~~~~~~。", "钓到的东西有 1% 的机会是炫彩的。" }, En = new[] {
+            "New catches: hand-drawn fish, cross-eyed fish and ~~~~~~", "Catches have a 1% chance to be shiny." },
+            Joke = new[] { "「~~~~~~」不是 Bug，我们查过了。", "We checked. It is not a bug: ~~~~~~" } },
         new Log { V = new Version(1, 5, 0), Day = "2026.12.26", Zh = new[] {
             "新增烤棉花糖。", "新增看书。", "听歌时节拍更准。", "滑雪橇撞墙更流畅。" }, En = new[] {
             "New: roasting marshmallows.", "New: reading.", "Nods more accurately to music.", "Smoother sled crashes." },
@@ -104,6 +108,16 @@ class PixelLog : PixelPage
     List<Log> pages;
     int page;
 
+    // 这一页有没有乱码在跳
+    public bool Moving
+    {
+        get
+        {
+            foreach (string t in pages[page].Lines) if (t.IndexOf("~~~~~~") >= 0) return true;
+            return pages[page].Fun.IndexOf("~~~~~~") >= 0;
+        }
+    }
+
     public PixelLog(double dpi) : base("更新日志", dpi) { Wide = 300; Refresh(); }
 
     // 高度按最长的一页定，翻页时窗口不跳
@@ -138,7 +152,7 @@ class PixelLog : PixelPage
         Draw(g, l, true);
         if (l.Fun == "") return;
         g.Fill(Pix.Edge, 8, High - 21, Wide - 16, 1);
-        Small(l.Fun, Pix.Faint, 10, High - 15);
+        Small(PixelBook.Mess(l.Fun, 40), Pix.Faint, 10, High - 15);
     }
 
     // 返回最下面到哪了
@@ -147,7 +161,7 @@ class PixelLog : PixelPage
         int y = Head, n = 0;
         foreach (string s in l.Lines)
         {
-            var lines = PixelBook.Wrap(g, s, Wide - 32);
+            var lines = PixelBook.Wrap(g, PixelBook.Mess(s, 20), Wide - 32);
             if (n + lines.Count > Most) break;
             n += lines.Count;
             if (ink) g.Fill(Pix.Clay, 10, y + 5, 3, 3);

@@ -10,7 +10,7 @@ static class Words
     static readonly Dictionary<string, string> English = new Dictionary<string, string> {
         { "设置", "Settings" }, { "图鉴", "Fish log" }, { "退出", "Quit" },
         { "动作", "Actions" }, { "外观", "Looks" }, { "通用", "General" }, { "关于", "About" },
-        { "让它去做", "Ask it to" }, { "雪人", "Snowman" },
+        { "启用的动作", "Enabled actions" }, { "管理", "Manage" }, { "完成", "Done" }, { "雪人", "Snowman" },
         { "堆雪人", "Snowman" }, { "去散步", "Stroll" }, { "爬窗口", "Climb" }, { "去另一屏", "Next screen" }, { "滑雪橇", "Sled" },
         { "跳一跳", "Jump" }, { "打招呼", "Say hi" }, { "睡一会儿", "Nap" }, { "拔时间", "Show time" }, { "听歌", "Music" }, { "写代码", "Code" }, { "烤棉花糖", "Roast" }, { "看书", "Read" }, { "钓鱼", "Fish" },
         { "融化", "Melt" }, { "打包", "Pack" }, { "展开", "Unpack" },

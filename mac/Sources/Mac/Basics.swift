@@ -65,6 +65,7 @@ extension String {
     func Substring(_ from: Int, _ n: Int) -> String { String(self[at(from)..<at(from + n)]) }
     func Split(_ c: UInt16) -> [String] { components(separatedBy: String(UnicodeScalar(c)!)) }
     func IndexOf(_ c: UInt16) -> Int { utf16.firstIndex(of: c).map { utf16.distance(from: utf16.startIndex, to: $0) } ?? -1 }
+    func IndexOf(_ s: String) -> Int { range(of: s).map { utf16.distance(from: utf16.startIndex, to: $0.lowerBound) } ?? -1 }
     func StartsWith(_ s: String) -> Bool { hasPrefix(s) }
     func Replace(_ a: String, _ b: String) -> String { replacingOccurrences(of: a, with: b) }
     func Trim() -> String { trimmingCharacters(in: .whitespacesAndNewlines) }

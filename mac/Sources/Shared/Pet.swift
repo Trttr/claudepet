@@ -1431,8 +1431,29 @@ class Pet: Obj {
         }
         return changed
     }
-
     // ---------- 行为 ----------
+    // 哪些动作不让它自己做：",snow,fish," 这样写。点了让它做还是会做
+    var Off: String = ","
+
+    func Ok(_ what: String) -> Bool {
+        return self.Off.IndexOf("," + what + ",") < 0
+    }
+
+    // 0~41 散步，42~65 发呆，66~73 跳，74~81 发呆，82~87 睡，88~91 滑雪橇，后面是别的。抽到关掉的就重抽
+    func Roll() -> Int {
+        do {
+            var i: Int = 0
+            while i < 12 {
+                var r: Int = self.rnd.Next(100)
+                if r < 42 ? self.Ok("walk") : r < 66 ? true : r < 74 ? self.Ok("jump") : r < 82 ? true : r < 88 ? self.Ok("sleep") : r < 92 ? self.Ok("skate") : true {
+                    return r
+                }
+                i += 1
+            }
+        }
+        return 50
+    }
+
     func Next() -> Body! {
         self.done += 1
         self.free = false
@@ -1453,16 +1474,16 @@ class Pet: Obj {
             return go { try self.Listen(12.0 + self.rnd.NextDouble() * 14.0, false) }
         }
         if self.Calm {
-            if self.codeIn < 0.0 && self.rnd.Next(6) == 0 {
+            if self.codeIn < 0.0 && self.Ok("code") && self.rnd.Next(6) == 0 {
                 return go { try self.Code() }
             }
-            if self.readIn < 0.0 && self.rnd.Next(6) == 0 {
+            if self.readIn < 0.0 && self.Ok("read") && self.rnd.Next(6) == 0 {
                 return go { try self.Reading() }
             }
-            if self.fishIn < 0.0 && self.rnd.Next(6) == 0 {
+            if self.fishIn < 0.0 && self.Ok("fish") && self.rnd.Next(6) == 0 {
                 return go { try self.GoFishing() }
             }
-            if self.rnd.Next(4) == 0 {
+            if self.Ok("sleep") && self.rnd.Next(4) == 0 {
                 return go { try self.Sleep(30.0) }
             }
             self.free = true
@@ -1472,13 +1493,13 @@ class Pet: Obj {
             return go { try self.Nudge() }
         }
         var r: Int = self.rnd.Next(100)
-        if self.done == 2 || self.done == 3 || r < (self.On != nil ? 40 : 22) {
+        if self.Ok("climb") && (self.done == 2 || self.done == 3 || r < (self.On != nil ? 40 : 22)) {
             return self.Explore()
         }
-        if self.On == nil && self.rnd.Next(100) < 12 && (self.Beside(self.ZoneAt(self.X, self.Y), -1) ?? self.Beside(self.ZoneAt(self.X, self.Y), 1)) != nil {
+        if self.Ok("cross") && self.On == nil && self.rnd.Next(100) < 12 && (self.Beside(self.ZoneAt(self.X, self.Y), -1) ?? self.Beside(self.ZoneAt(self.X, self.Y), 1)) != nil {
             return go { try self.Cross() }
         }
-        r = self.rnd.Next(100)
+        r = self.Roll()
         self.free = r < 82
         if r < 42 {
             return go { try self.Stroll() }
@@ -1498,22 +1519,26 @@ class Pet: Obj {
         if r < 92 {
             return go { try self.Skate() }
         }
-        if self.codeIn < 0.0 && self.rnd.Next(100) < 45 {
+        if self.codeIn < 0.0 && self.Ok("code") && self.rnd.Next(100) < 45 {
             return go { try self.Code() }
         }
-        if self.fishIn < 0.0 && self.rnd.Next(100) < 60 {
+        if self.fishIn < 0.0 && self.Ok("fish") && self.rnd.Next(100) < 60 {
             return go { try self.GoFishing() }
         }
-        if self.roastIn < 0.0 && self.rnd.Next(100) < 60 {
+        if self.roastIn < 0.0 && self.Ok("roast") && self.rnd.Next(100) < 60 {
             return go { try self.Roasting() }
         }
-        if self.readIn < 0.0 && self.rnd.Next(100) < 60 {
+        if self.readIn < 0.0 && self.Ok("read") && self.rnd.Next(100) < 60 {
             return go { try self.Reading() }
         }
-        if self.Scene != nil || self.Globe != nil || r < 95 && self.snowIn > 0.0 {
+        if self.snowIn < 0.0 && self.Ok("snow") && self.Scene == nil && self.Globe == nil {
+            return go { try self.BuildSnowman() }
+        }
+        if self.Ok("wave") {
             return go { try self.Wave() }
         }
-        return self.snowIn < 0.0 ? go { try self.BuildSnowman() } : go { try self.Wave() }
+        self.free = true
+        return go { try self.Idle(3.0) }
     }
 
     // 有新版本：一阵风把一封信拍在脸上，掀开偷看，看不懂，塞回去举给你看，蹦几下，再收起来
@@ -4661,11 +4686,11 @@ class Pet: Obj {
             if !self.Reachable(self.On, d) {
                 d = -d
             }
-            return self.Reachable(self.On, d) ? go { try self.Edge(d, false) } : go { try self.Stroll() }
+            return self.Reachable(self.On, d) ? go { try self.Edge(d, false) } : self.Ok("walk") ? go { try self.Stroll() } : go { try self.Idle(3.0) }
         }
         var can: [Plat] = self.Plats.FindAll({ (p: Plat) -> Bool in self.CanClimb(p, -1) || self.CanClimb(p, 1) })
         if can.Count == 0 {
-            return go { try self.Stroll() }
+            return self.Ok("walk") ? go { try self.Stroll() } : go { try self.Idle(3.0) }
         }
         var t: Plat! = can[self.rnd.Next(can.Count)]
         var left: Bool = self.CanClimb(t, -1) && (!self.CanClimb(t, 1) || abs(t.L - self.X) < abs(t.R - self.X))

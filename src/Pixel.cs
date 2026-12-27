@@ -154,7 +154,8 @@ abstract class PixelWindow : W.Window
     protected void Small(string s, Color c, int x, int y)
     {
         if (s == "") return;
-        bool latin = s[0] < 128;
+        bool latin = true;
+        foreach (char ch in s) if (ch > 127) latin = false;
         int size = latin ? 13 : Scale % 2 == 0 ? 16 : 12, k = Math.Max(1, (int)Math.Round(Scale * (latin ? 6.5 : 8) / size));      // 这几个字号的字是一格一格的，不会糊
         small.Add(to =>
         {
