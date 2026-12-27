@@ -59,6 +59,9 @@ jobs:
           done
           [ -n "$id" ] || { echo "The release could not be created"; exit 1; }
 
+          # The notes may have been edited since the first copy
+          ask -X PATCH --form-string "tag_name=$TAG" --form-string "name=$name" --form-string "body=$(cat body.md)" "$API/releases/$id" | jq -r '.name // .message' || true
+
           has() { ask "$API/releases/$id/attach_files" | jq -e --arg n "$1" 'any(.[]; .name == $n)' > /dev/null; }
           for f in files/*; do
             n=$(basename "$f")
