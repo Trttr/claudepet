@@ -1,6 +1,6 @@
 # BrickPet Mac 版
 
-住在 Mac 桌面上的像素小宠物。从 [Windows 版](../README.md) 1.7 移植，动作、画面、图鉴和设置都一样。
+住在 Mac 桌面上的像素小宠物。从 [Windows 版](../README.md) 1.7.1 移植，动作、画面、图鉴和设置都一样。
 
 [English](#english)
 
@@ -57,7 +57,7 @@ GPL v3，见 [LICENSE](../LICENSE)。
 
 ## English
 
-A pixel pet for the Mac desktop, ported from the [Windows version](../README.md) 1.7.
+A pixel pet for the Mac desktop, ported from the [Windows version](../README.md) 1.7.1.
 
 Download `BrickPet-mac.zip` from the [releases](https://github.com/Trttr/claudepet/releases), or build it with `./build.sh` if a release does not have it yet. Move `BrickPet.app` to Applications and open it. If macOS blocks it, go to System Settings > Privacy & Security and choose "Open Anyway"; the app is not signed by a registered developer. Drag or throw the pet, click it for hearts, stroke its head by moving the pointer back and forth, and right-click it for settings, the fish log and Quit.
 
