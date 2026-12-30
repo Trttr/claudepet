@@ -5970,12 +5970,26 @@ class Pet: Obj {
         var miss: Int = self.Miss   // 四次里大概有一次是哑炮
         self.Miss = -1; self.Party = -1
         self.fireIn = self.Eve ? 240.0 + self.rnd.NextDouble() * 240.0 : 900.0 + self.rnd.NextDouble() * 900.0
-        if self.On != nil {
+        if self.On != nil && !self.gala {
             try self.Descend()
         }
-        if self.On != nil {
-            self.CutShort()
-            return
+        do {
+            var i: Int = 0
+            while i < 8 && self.On != nil {
+                if self.On.Id < 0 {
+                    self.On = nil
+                    break
+                }
+                self.skipId = self.On.Id
+                self.On = nil
+                self.air = true
+                self.apex = self.Y
+                self.VY = 0.0; self.VX = 0.0
+                repeat {
+                    try tick()
+                } while self.Airborne
+                i += 1
+            }
         }
         var lo: Double = self.BedL + 78.0
         var hi: Double = self.BedR - 78.0   // 贴着边就往里走走，不然点着了没地方跑

@@ -198,8 +198,13 @@ partial class Pet
         int kind = Party < 0 ? rnd.Next(4) == 0 ? 1 : 0 : Party, miss = Miss;              // 四次里大概有一次是哑炮
         Party = Miss = -1;
         fireIn = Eve ? 240 + rnd.NextDouble() * 240 : 900 + rnd.NextDouble() * 900;
-        if (On != null) foreach (var _ in Descend()) yield return 0;                      // 到地上放，天上才够高
-        if (On != null) { CutShort(); yield break; }
+        if (On != null && !gala) foreach (var _ in Descend()) yield return 0;             // 到地上放，天上才够高
+        for (int i = 0; i < 8 && On != null; i++)             // 赶零点，或者没能从边上下去：直接往下掉
+        {
+            if (On.Id < 0) { On = null; break; }
+            skipId = On.Id; On = null; air = true; apex = Y; VX = VY = 0;
+            do yield return 0; while (Airborne);
+        }
         double lo = BedL + 78, hi = BedR - 78;                // 贴着边就往里走走，不然点着了没地方跑
         if (lo < hi && (X < lo || X > hi)) foreach (var _ in WalkTo(Math.Max(lo, Math.Min(hi, X)), WalkSpeed * 1.6)) yield return 0;
         foreach (var _ in Room(CakeX + 34)) yield return 0;

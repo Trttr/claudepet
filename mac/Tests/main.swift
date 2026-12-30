@@ -118,6 +118,15 @@ func actions() {
         })
         check(abs(shot) < 0.1 && years == 1 && !p.Gala, "零点的烟花不对 \(calm) \(poke) \(shot) \(years)")
     }
+    // 很慢的机器（每秒 20 帧），站在很宽的 Dock 中间：也要下得来，零点准时
+    for step in [dt, 0.05] {
+        for seed in 1...3 {
+            p = Pet(seed); p.X = 1152; p.Y = 540; p.HighFall = 400; p.SetZones([zone(0, 1920, 25, 1080)]); p.SetPlatforms([plat(Plat.Dock, 297, 1623, 1000, 1080)])
+            var left = 38.0, shot = Double.nan; p.ToNewYear = { left }
+            while left > -5 { p.Update(step); left -= step; if shot.isNaN, p.Cake?.Shells.isEmpty == false { shot = left } }
+            check(abs(shot) < 0.15 && p.On == nil, "从 Dock 上赶零点没赶上 \(step) \(seed) \(shot)")
+        }
+    }
     check(Mac.ToNewYear() < 184 * 86400 && Mac.ToNewYear() > -184 * 86400 && Mac.NewYear() >= 2027, "跨年的日子算错了 \(Mac.ToNewYear()) \(Mac.NewYear())")
 
     // 看书：两本书各从自己的第一课学到最后一课，中间的东西不重复，最后椅子收走
