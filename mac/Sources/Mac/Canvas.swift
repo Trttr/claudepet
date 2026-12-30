@@ -228,6 +228,9 @@ struct SpriteError: LocalizedError {
 final class Sprite: Obj {
     private(set) var Body: Part!, ArmL: Part!, ArmR: Part!, Eyes: Part!
     private(set) var Feet: [Part] = [], Others: [Part] = []
+    private var burnt: Sprite?
+    /// 被炸黑的样子：身上全是灰，只剩两只白眼睛。
+    var Black: Sprite { if let b = burnt { return b }; let b = Sprite(burning: self); burnt = b; return b }
 
     init(data: Data) throws {
         super.init()
@@ -270,5 +273,18 @@ final class Sprite: Obj {
         Body.add(Rect(b.Right - 2, b.Y + 2, 2, b.Height - 2), dark)
         for a in [ArmL, ArmR].compactMap({ $0 }) { a.add(Rect(a.Box.X, a.Box.Bottom - 2, a.Box.Width, 2), dark) }
         for f in Feet.dropFirst().dropLast() { f.add(f.Box, dark) }
+    }
+
+    private init(burning s: Sprite) {
+        super.init()
+        func burn(_ p: Part) -> Part {
+            let n = Part(p.Name); n.Box = p.Box
+            for (r, c) in zip(p.Rects, p.Fills) { n.add(r, Art.Mix(c, Color.FromRgb(40, 38, 46), 0.84)) }
+            return n
+        }
+        Body = burn(s.Body); ArmL = s.ArmL.map(burn); ArmR = s.ArmR.map(burn)
+        Feet = s.Feet.map(burn); Others = s.Others.map(burn)
+        if let e = s.Eyes { Eyes = Part(e.Name); Eyes.Box = e.Box; for r in e.Rects { Eyes.add(r, Colors.White) } }
+        burnt = nil
     }
 }

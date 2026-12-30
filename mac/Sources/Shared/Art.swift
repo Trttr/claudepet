@@ -6,7 +6,7 @@ import Foundation
 enum Art {
     static let Cell: Double = 2.0
     static var Pal: [UInt16: Color] = [chr("K"): Art.B("#3A4048"), chr("k"): Art.B("#565E68"), chr("J"): Art.B("#262A31"), chr("O"): Art.B("#F2923C"), chr("o"): Art.B("#C4601A"), chr("b"): Art.B("#7A5236"), chr("G"): Art.B("#A9B5C9"), chr("E"): Art.B("#74829B"), chr("p"): Art.B("#F6F8FF"), chr("s"): Art.B("#BCCBE6"), chr("e"): Art.B("#E6F3FD"), chr("f"): Art.B("#C6E0F4"), chr("h"): Art.B("#F0607F"), chr("z"): Art.B("#559CE4"), chr("y"): Art.B("#F2B632")]
-    static let Cloth: [[Color]] = [[Art.B("#A6CDF6"), Art.B("#559CE4"), Art.B("#2C66AE"), Art.B("#154082")], [Art.B("#FBBDC1"), Art.B("#F07F88"), Art.B("#CF4058"), Art.B("#932A42")], [Art.B("#B4EAD3"), Art.B("#74D0AC"), Art.B("#35997C"), Art.B("#216556")]]
+    static let Cloth: [[Color]] = [[Art.B("#A6CDF6"), Art.B("#559CE4"), Art.B("#2C66AE"), Art.B("#154082")], [Art.B("#FBBDC1"), Art.B("#F07F88"), Art.B("#CF4058"), Art.B("#932A42")], [Art.B("#B4EAD3"), Art.B("#74D0AC"), Art.B("#35997C"), Art.B("#216556")], [Art.B("#8A8790"), Art.B("#625F69"), Art.B("#45434C"), Art.B("#2B2930")]]
     static let White: Color = Art.B("#FFFFFF")
     static let FlakeBlue: Color = Art.B("#B4CDF2")
     static let Water: Color = Art.B("#9CC6F0")
@@ -108,6 +108,9 @@ enum Art {
         if p.Stick > 0.0 {
             Art.DrawStick(dc, p)
         }
+        if p.Match > 0.0 {
+            Art.DrawMatch(dc, s, p)
+        }
         if p.Chair {
             Art.DrawChair(dc, p)
         }
@@ -120,6 +123,8 @@ enum Art {
         }
         if p.InBed {
             Art.DrawBed(dc, s, p)
+        } else if p.Grime > 0.0 {
+            Art.DrawGrimy(dc, s, p)
         } else {
             Art.DrawFigure(dc, s, p)
         }
@@ -196,6 +201,12 @@ enum Art {
         }
         if p.Puzzled {
             Art.DrawAsk(dc, p.Grabbed - 2.0, -74.0)
+        }
+        if p.Shiver >= 0.0 {
+            Art.DrawShiver(dc, p)
+        }
+        if p.Wonder >= 0.0 {
+            Art.DrawWonder(dc, p)
         }
         if p.Baffled >= 0.0 {
             Art.DrawAsk(dc, p.Baffled, p.Hat >= 0 ? -76.0 : -52.0)
@@ -2240,8 +2251,14 @@ enum Art {
         if s.Eyes != nil {
             var ex: Double = Art.Q(p.Turn * 2.0 + p.LookX * 1.4)
             var ey: Double = Art.Q(p.LookY * 1.4)
+            if p.Squeeze > 0 {
+                ex = max(-Art.Cell, min(Art.Cell, ex))
+                ey = 0.0
+            }
             dc.PushTransform(TranslateTransform(ex, ey))
-            if p.Strain {
+            if p.Squeeze > 0 {
+                Art.DrawScared(dc, s, p)
+            } else if p.Strain {
                 for e in s.Eyes.Rects {
                     Art.StrainEye(dc, e, s.Eyes.Fills[0])
                 }
@@ -2298,10 +2315,10 @@ enum Art {
 
     static func DrawUpper(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!, _ bouncing: Bool, _ face: Bool) {
         var tuck: Double = Art.Q(8.0 * min(1.0, p.Lie * 3.0))   // 躺下时手收到身子后面
-        if s.ArmL != nil && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0.0 && p.BedSide > 0) {
+        if s.ArmL != nil && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0.0 && p.BedSide > 0) && !(p.ArmOut > 0.0 && p.BedSide < 0) {
             Art.Moved(dc, s.ArmL, tuck, Art.Q(-p.ArmL * 12.0))
         }
-        if s.ArmR != nil && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0.0 && p.BedSide < 0) {
+        if s.ArmR != nil && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0.0 && p.BedSide < 0) && !(p.ArmOut > 0.0 && p.BedSide > 0) {
             Art.Moved(dc, s.ArmR, -tuck, Art.Q(-p.ArmR * 12.0))   // 拍的那只手画在照片前面
         }
         var t: Rect = s.Body.Box
@@ -2370,16 +2387,17 @@ enum Art {
         var dome: Double = cuff - Double(Art.HatDome.Length) * Art.Cell
         var swing: Double = Art.Q(p.PomX)
         var lag: Double = Art.Q(p.PomX * 0.45)
+        var hat: Int = Art.grimy ? 3 : p.Hat
         var pomY: Double = dome - (Double(Art.HatPom.Length - 1)) * Art.Cell + (bouncing ? Art.Cell : 0.0)
-        Art.Map(dc, Art.HatPom, cx + swing, pomY + Double(Art.HatPom.Length), p.Hat, false)
+        Art.Map(dc, Art.HatPom, cx + swing, pomY + Double(Art.HatPom.Length), hat, false)
         do {
             var i: Int = 0
             while i < Art.HatDome.Length {
-                Art.Map(dc, [Art.HatDome[i]], cx + (i < 2 ? lag : 0.0), dome + Double(i) * Art.Cell + 1.0, p.Hat, false)
+                Art.Map(dc, [Art.HatDome[i]], cx + (i < 2 ? lag : 0.0), dome + Double(i) * Art.Cell + 1.0, hat, false)
                 i += 1
             }
         }
-        Art.Map(dc, Art.HatCuff, cx, cuff + Double(Art.HatCuff.Length), p.Hat, false)
+        Art.Map(dc, Art.HatCuff, cx, cuff + Double(Art.HatCuff.Length), hat, false)
         Art.Drift(dc, Art.PomSnow, p.HatSnow, Art.Q(cx + swing - 6.0), Art.Q(pomY))
         Art.Drift(dc, Art.DomeSnow, p.HatSnow, Art.Q(cx - 16.0), dome)
     }
@@ -2663,5 +2681,443 @@ enum Art {
         var u: Double = (Double(i) + 0.5 - Double(w) / 2.0) / (Double(w) / 2.0 - 0.08)
         var v: Double = (Double(j) + 0.5 - Double(h) / 2.0) / (Double(h) / 2.0 - 0.08)
         return u * u + v * v <= 1.0
+    }
+    // 每种颜色从亮到暗：刚炸开、亮、主色、快灭了
+    static let Sparks: [[Color]] = [[Art.B("#FFF3D6"), Art.B("#FFD84F"), Art.B("#F2A62E"), Art.B("#A8641C")], [Art.B("#FFE3E3"), Art.B("#FF7A7F"), Art.B("#E23B4E"), Art.B("#8E2338")], [Art.B("#DDF3FF"), Art.B("#6FC3FF"), Art.B("#2F86E0"), Art.B("#1E4C94")], [Art.B("#E2FFE9"), Art.B("#74E09A"), Art.B("#2FAE6C"), Art.B("#1D6B4A")], [Art.B("#F6E4FF"), Art.B("#C98BFF"), Art.B("#9350DE"), Art.B("#56308A")], [Art.B("#FFE9DD"), Art.B("#F0A182"), Art.B("#D97757"), Art.B("#8C4630")], [Art.B("#FFE4F0"), Art.B("#FF92BC"), Art.B("#F0607F"), Art.B("#932A4E")], [Art.B("#FFFFFF"), Art.B("#FFFFFF"), Art.B("#DCE6F5"), Art.B("#8FA0BC")]]   // 7 白
+    static var CakeInk: [UInt16: Color] = [chr("R"): Art.B("#D8343F"), chr("r"): Art.B("#9C2230"), chr("Y"): Art.B("#F6C343"), chr("y"): Art.B("#C98A1E"), chr("K"): Art.B("#3A1D22"), chr("P"): Art.B("#F07F88")]
+    static let CakeMap: [String] = ["RKKRKKRKKRKKr", "PRRRRRRRRRRRr", "YYYYYYYYYYYYy", "PRRRRRYRRRRRr", "PRRRRYYYRRRRr", "PRRRYYYYYRRRr", "PRRRRYYYRRRRr", "PRRRRRYRRRRRr", "YYYYYYYYYYYYy", "rrrrrrrrrrrrr"]
+    static let Fuses: [[Int]] = [[6, -11], [7, -12], [8, -12], [9, -11], [9, -10], [9, -9], [10, -8], [11, -8], [12, -8]]
+    static let Jag: [Int] = [4, 3, 5, 6, 5, 7, 6, 4, 5, 3, 2, 4, 3]
+    static let FuseInk: Color = Art.B("#5B4A3C")
+
+    static func Hash(_ a: Double, _ b: Double) -> Double {
+        var v: Double = sin(a * 127.1 + b * 311.7) * 43758.5453
+        return v - floor(v)
+    }
+
+    // 画在原点：地上的烟花筒，和它上方的天空
+    static func DrawShow(_ dc: DrawingContext!, _ w: FireShow!) {
+        for s in w.Shells {
+            if s.Age < 0.0 {
+                Art.DrawRise(dc, s)
+            } else {
+                Art.DrawBurst(dc, s)
+            }
+        }
+        if w.Box && w.In > 0.0 {
+            var k: Double = w.In
+            var x: Double = round2(Double(w.Side * 21) * (1.0 - k))
+            var y: Double = -10.0 - round2(sin(Double.pi * k) * 5.0) + (w.Kick > 0.07 ? 1.0 : 0.0)
+            do {
+                var r: Int = 0
+                while r < 10 {
+                    do {
+                        var c: Int = 0
+                        while c < 13 {
+                            if y + Double(r) >= 0.0 || w.Burnt && r < Art.Jag[c] {
+                                c += 1
+                                continue
+                            }
+                            var dark: Int = r < Art.Jag[c] + 1 || c == 12 || r == 9 ? 2 : (r * 5 + c * 3) % 7 == 0 ? 1 : 0
+                            var ink: Color = w.Burnt ? Art.SmokeInk[dark] : Art.CakeInk[Art.CakeMap[r][c]]!
+                            Art.Box(dc, ink, x - 6.0 + Double(c), y + Double(r), 1.0, 1.0)
+                            c += 1
+                        }
+                    }
+                    r += 1
+                }
+            }
+            var n: Int = Int(ceil(w.Fuse * 9.0))
+            do {
+                var i: Int = 0
+                while i < n {
+                    Art.Box(dc, Art.FuseInk, w.Side > 0 ? x + Double(Art.Fuses[i][0]) : x - Double(Art.Fuses[i][0]), y + 10.0 + Double(Art.Fuses[i][1]), 1.0, 1.0)
+                    i += 1
+                }
+            }
+            if w.Lit && n > 0 {
+                Art.DrawFizz(dc, x + Double(w.Side * Art.Fuses[n - 1][0]), y + 10.0 + Double(Art.Fuses[n - 1][1]), w.T)
+            }
+            if w.Kick > 0.0 {
+                do {
+                    var i: Int = 0
+                    while i < 5 {
+                        Art.Box(dc, Art.Sparks[0][i % 3], x - 3.0 + floor(Art.Hash(Double(i), 3.0) * 7.0), y - 1.0 - floor(Art.Hash(Double(i), 9.0) * 5.0), 1.0, 1.0)
+                        i += 1
+                    }
+                }
+            }
+        }
+        if w.Ash > 0.0 {
+            Art.DrawAsh(dc, w)
+        }
+        if w.Blast >= 0.0 {
+            Art.DrawBlast(dc, w.Blast)
+        }
+        if w.Out >= 0.0 {
+            Art.DrawPuff(dc, min(5, Int(w.Out / 0.075)), 0.0)
+        }
+    }
+
+    // 引线头上滋滋冒的火花
+    static func DrawFizz(_ dc: DrawingContext!, _ x: Double, _ y: Double, _ t: Double) {
+        var f: Int = Int(t * 16.0)
+        Art.Box(dc, Art.Sparks[0][1], x - 1.0, y, 3.0, 1.0)
+        Art.Box(dc, Art.Sparks[0][1], x, y - 1.0, 1.0, 3.0)
+        Art.Box(dc, Art.Sparks[0][0], x, y, 1.0, 1.0)
+        do {
+            var i: Int = 0
+            while i < 5 {
+                var a: Double = Art.Hash(Double(f), Double(i)) * 6.28
+                var r: Double = 2.0 + floor(Art.Hash(Double(i), Double(f)) * 3.0)
+                Art.Box(dc, Art.Sparks[0][1 + i % 2], x + round2(cos(a) * r), y + round2(sin(a) * r), 1.0, 1.0)
+                i += 1
+            }
+        }
+    }
+
+    // 窜上去：越往上越慢，身后拖一道火星
+    static func DrawRise(_ dc: DrawingContext!, _ s: Rocket!) {
+        do {
+            var i: Int = 9
+            while i >= 0 {
+                var k: Double = (s.T - Double(i) * 0.022) / s.Rise
+                if k < 0.0 {
+                    i -= 1
+                    continue
+                }
+                var e: Double = 1.0 - (1.0 - k) * (1.0 - k)
+                var wob: Double = sin(k * 14.0 + Double(s.Hue)) * (i > 0 ? 1.0 : 0.6)
+                var x: Double = round2(s.X * e / Art.Cell + wob * 0.6)
+                var y: Double = round2((-20.0 + (s.Y + 20.0) * e) / Art.Cell) + (i > 5 ? Double(i - 5) : 0.0)
+                if i > 3 && Art.Hash(Double(i), Double(Int(s.T * 20.0))) < 0.4 {
+                    i -= 1
+                    continue
+                }
+                Art.Box(dc, Art.Sparks[i == 0 ? 7 : 0][min(3, i / 3)], x, y, 1.0, i == 0 ? 2.0 : 1.0)
+                i -= 1
+            }
+        }
+    }
+
+    static func DrawBurst(_ dc: DrawingContext!, _ s: Rocket!) {
+        var cx: Double = round2(s.X / Art.Cell)
+        var cy: Double = round2(s.Y / Art.Cell)
+        var t: Double = s.Age
+        if t < 0.1 {
+            var r: Int = t < 0.05 ? 3 : 5
+            Art.Box(dc, Art.White, cx - Double(r), cy, Double(r * 2 + 1), 1.0)
+            Art.Box(dc, Art.White, cx, cy - Double(r), 1.0, Double(r * 2 + 1))
+            Art.Box(dc, Art.White, cx - 2.0, cy - 2.0, 5.0, 5.0)
+            Art.Box(dc, Art.White, cx - 3.0, cy - 1.0, 7.0, 3.0)
+            Art.Box(dc, Art.White, cx - 1.0, cy - 3.0, 3.0, 7.0)
+        }
+        var tail: Int = s.Shape ? 1 : s.Kind == Rocket.Willow ? 7 : s.Kind == Rocket.Ball ? 4 : 2
+        var step: Double = s.Kind == Rocket.Willow ? 0.07 : 0.045
+        do {
+            var j: Int = tail - 1
+            while j >= 0 {
+                do {
+                    var i: Int = 0
+                    while i < s.Motes.Count {
+                        var m: Mote! = s.Motes[i]
+                        var u: Double = t - m.Late - Double(j) * step
+                        if u < 0.0 {
+                            i += 1
+                            continue
+                        }
+                        var k: Double = u / (s.Life - m.Late)
+                        var x: Double
+                        var y: Double
+                        if s.Shape {
+                            var e: Double = 1.0 - exp(-9.0 * u)
+                            var hold: Double = s.Life - 1.1
+                            var fall: Double = max(0.0, u - hold - Art.Hash(Double(i), 5.0) * 0.35)
+                            x = m.DX * e + (Art.Hash(Double(i), 2.0) - 0.5) * fall * 7.0
+                            y = m.DY * e + 9.0 * fall * fall + (fmod(u, 0.9) < 0.45 ? 0.0 : 0.0)
+                            k = u < 0.12 ? 0.04 : fall > 0.0 ? 0.6 + fall * 0.7 : Art.Hash(Double(i), Double(Int(u * 7.0))) < 0.1 ? 0.04 : 0.3
+                        } else {
+                            var drag: Double = s.Kind == Rocket.Willow ? 2.6 : 4.2
+                            var e: Double = 1.0 - exp(-drag * u)
+                            x = m.DX * e
+                            y = m.DY * e + (s.Kind == Rocket.Willow ? 5.2 : 3.2) * u * u
+                            k += Double(j) * 0.11
+                        }
+                        if k >= 1.0 {
+                            i += 1
+                            continue
+                        }
+                        if k > 0.62 && Art.Hash(Double(i), Double(Int(t * 14.0) + j)) < (k - 0.62) * 2.2 {
+                            i += 1
+                            continue   // 快灭的时候一闪一闪
+                        }
+                        var tone: Int = k < 0.07 ? 0 : k < 0.34 ? 1 : k < 0.68 ? 2 : 3
+                        if s.Kind == Rocket.Ring && k > 0.55 && Art.Hash(Double(i), Double(Int(t * 12.0))) > 0.7 {
+                            tone = 0
+                        }
+                        if cy + round2(y) >= -1.0 {
+                            i += 1
+                            continue
+                        }
+                        var big: Int = j == 0 && k < (s.Shape ? 0.72 : 0.6) ? 2 : 1   // 火星头两格大，快灭时缩成一格
+                        Art.Box(dc, Art.Sparks[m.Hue][tone], cx + round2(x), cy + round2(y), Double(big), Double(big))
+                        i += 1
+                    }
+                }
+                j -= 1
+            }
+        }
+    }
+
+    // 贴脸炸开：一团尖角的火光，再散成黑烟
+    static func DrawBlast(_ dc: DrawingContext!, _ t: Double) {
+        var n: Int = Int(t / 0.06)
+        if n > 4 {
+            return
+        }
+        var size: [Double] = [12.0, 21.0, 24.0, 22.0, 17.0]
+        do {
+            var pass: Int = 0
+            while pass < 4 {
+                var r: Double = size[n] * (1.0 - Double(pass) * 0.24) - Double(n)
+                if r <= 1.0 {
+                    pass += 1
+                    continue
+                }
+                var b: Color = pass == 0 ? Art.Flame[chr("r")]! : pass == 1 ? Art.Flame[chr("o")]! : pass == 2 ? Art.Flame[chr("y")]! : Art.Flame[chr("w")]!
+                do {
+                    var y: Int = -25
+                    while y <= 25 {
+                        var from: Int = 99
+                        var to: Int = -99
+                        do {
+                            var x: Int = -25
+                            while x <= 25 {
+                                var a: Double = atan2(Double(y), Double(x))
+                                var edge: Double = r * (0.78 + 0.22 * cos(a * 9.0 + Double(n)))
+                                if Double(x * x + y * y) <= edge * edge {
+                                    from = min(from, x)
+                                    to = max(to, x)
+                                }
+                                x += 1
+                            }
+                        }
+                        if to >= from && y - 9 < 0 {
+                            Art.Box(dc, b, Double(from), Double(y - 9), Double(to - from + 1), 1.0)
+                        }
+                        y += 1
+                    }
+                }
+                pass += 1
+            }
+        }
+    }
+    // 抖下来的灰，在脚两边堆成两小堆
+    static let AshL: [String] = [".....#....", "...##+#...", ".#+####+#."]
+    static let AshR: [String] = ["..........", "....#+....", "..+####+.."]
+
+    static func DrawAsh(_ dc: DrawingContext!, _ w: FireShow!) {
+        var x: Double = round2((w.AshX - w.X) / Art.Cell)
+        do {
+            var side: Int = 0
+            while side < 2 {
+                var m: [String] = side == 0 ? Art.AshL : Art.AshR
+                do {
+                    var r: Int = 0
+                    while r < 3 {
+                        do {
+                            var c: Int = 0
+                            while c < 10 {
+                                if m[r][c] != chr(".") && w.Ash > (Double(2 - r)) * 0.3 + abs(Double(c) - 4.5) * 0.07 {
+                                    Art.Box(dc, Art.SmokeInk[m[r][c] == chr("+") ? 1 : 0], x + (side == 0 ? -17.0 : 7.0) + Double(c), Double(r - 3), 1.0, 1.0)
+                                }
+                                c += 1
+                            }
+                        }
+                        r += 1
+                    }
+                }
+                side += 1
+            }
+        }
+    }
+    // 身上还剩一部分灰：干净的画一遍，再把没抖掉的那几块盖上去。眼睛整只一起变
+    static var grimy: Bool = false
+    static var soot: BitmapSource! = BitmapSource(80, 80)
+
+    static func Dirty(_ x: Int, _ y: Int, _ grime: Double) -> Bool {
+        if x < -15 || x > 14 || y < -30 || y > -1 {
+            return false
+        }
+        var eye: Bool = y >= -16 && y < -10 && (x >= -8 && x < -2 || x >= 2 && x < 8)
+        return (eye ? 0.5 : Art.Stain(x, y)) < grime
+    }
+
+    // 哪里的灰先掉（大的先掉）：一团一团的，不规则
+    static func Stain(_ x: Int, _ y: Int) -> Double {
+        var u: Double = (Double(x + 100)) / 4.5
+        var v: Double = (Double(y + 100)) / 3.7
+        var i: Double = floor(u)
+        var j: Double = floor(v)
+        var a: Double = u - i
+        var b: Double = v - j
+        a = a * a * (3.0 - 2.0 * a)
+        b = b * b * (3.0 - 2.0 * b)
+        var up: Double = Art.Hash(i, j) * (1.0 - a) + Art.Hash(i + 1.0, j) * a
+        var dn: Double = Art.Hash(i, j + 1.0) * (1.0 - a) + Art.Hash(i + 1.0, j + 1.0) * a
+        var n: Double = up * (1.0 - b) + dn * b
+        return max(0.03, min(0.97, n * 0.88 + Art.Hash(Double(x), Double(y)) * 0.12))
+    }
+
+    static func DrawGrimy(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
+        Art.grimy = true
+        if p.Grime >= 1.0 {
+            Art.DrawFigure(dc, s.Black, p)
+        } else {
+            Art.grimy = false
+            Art.DrawFigure(dc, s, p)
+            Art.grimy = true
+            Art.Render(Art.soot, 80.0, 120.0, { (d: DrawingContext) -> Void in Art.DrawFigure(d, s.Black, p) })
+            var lean: Double = round2(p.Lean)   // 先画到小图上，把已经掉了灰的格子擦掉
+            Mac.Keep(Art.soot, { (i: Int, j: Int) -> Bool in Art.Dirty(i - 40 - Int(lean), j - 60, p.Grime) })
+            dc.DrawImage(Art.soot, Rect(-80.0, -120.0, 160.0, 160.0))
+        }
+        Art.grimy = false
+    }
+    // 吓得紧紧闭上：小小的 > <，跟平时的眼睛差不多大。刚闭上时先是条线，使劲那一下往中间挤一格
+    static let Scared: [[String]] = [["...", "###", "..."], ["##.", ".##", "##."]]
+
+    static func DrawScared(_ dc: DrawingContext!, _ s: Sprite!, _ p: Pet!) {
+        for e in s.Eyes.Rects {
+            var left: Bool = e.X < 0.0
+            var x: Double = round2(e.X / Art.Cell) - (left ? 0.0 : 1.0)
+            var y: Double = round2(e.Y / Art.Cell) + 1.0
+            if p.Squeeze == 4 && left == (p.BedSide < 0) {
+                Art.Box(dc, s.Eyes.Fills[0], left ? x : x + 1.0, y, 2.0, 2.0)
+                continue
+            }
+            if p.Squeeze == 3 {
+                x += left ? 1.0 : -1.0
+            }
+            var m: [String] = Art.Scared[p.Squeeze == 1 ? 0 : 1]
+            do {
+                var r: Int = 0
+                while r < 3 {
+                    do {
+                        var c: Int = 0
+                        while c < 3 {
+                            if m[r][left ? c : 2 - c] == chr("#") {
+                                Art.Box(dc, s.Eyes.Fills[0], x + Double(c), y + Double(r), 1.0, 1.0)
+                            }
+                            c += 1
+                        }
+                    }
+                    r += 1
+                }
+            }
+        }
+    }
+    // 哆嗦那一阵，头两边各迸两道斜线
+    static let Pale: Color = Art.B("#E8EEF6")
+
+    static func DrawShiver(_ dc: DrawingContext!, _ p: Pet!) {
+        if !p.Shaky {
+            return
+        }
+        var f: Int = Int(p.Shiver / 0.1) % 2
+        for d in [-1, 1] {
+            var o: Double = d < 0 ? -1.0 : 0.0
+            do {
+                var i: Int = 0
+                while i < 3 {
+                    Art.Box(dc, Art.Pale, Double(d * (11 + f + i)) + o, Double(-21 - i), 1.0, 1.0)
+                    i += 1
+                }
+            }
+            do {
+                var i: Int = 0
+                while i < 2 {
+                    Art.Box(dc, Art.Pale, Double(d * (13 + f + i)) + o, -18.0, 1.0, 1.0)
+                    i += 1
+                }
+            }
+        }
+    }
+    // 头顶的大问号：从头顶弹出来，拉长、压扁、站稳，然后跟着脑袋左右晃
+    static let WonderMap: [String] = ["..yyyyy..", ".wwyyyyy.", "wwyyyyyyo", "wyo..yyyo", ".o...yyyo", "....yyyo.", "...yyyo..", "...yyo...", "...yyo...", "....o....", "...wy....", "...yyo...", "....o...."]
+    static let WonderShade: Color = Art.B("#D98A1F")
+    static let WonderLight: Color = Art.B("#FFF0B0")
+    static let WonderInk: Color = Art.B("#FFC93C")
+
+    static func DrawWonder(_ dc: DrawingContext!, _ p: Pet!) {
+        var t: Double = p.Wonder
+        var low: Double = p.Hat >= 0 ? -29.0 : -18.0
+        var h: Int = Art.WonderMap.Length
+        var from: Int = t < 0.06 ? 10 : t < 0.12 ? 5 : 0   // 先是一个点，再长出弯钩
+        var up: Double = t < 0.12 ? 0.0 : t < 0.2 ? 3.0 : t < 0.27 ? -1.0 : t < 0.34 ? 1.0 : 0.0
+        var sway: Double = t < 0.4 ? 0.0 : sin((t - 0.4) * 7.0)
+        if t > 0.12 && t < 0.32 {
+            for d in [-1, 1] {
+                do {
+                    var i: Int = 0
+                    while i < 2 {
+                        var r: Double = 8.0 + floor((t - 0.12) / 0.07) + Double(i)
+                        Art.Box(dc, Art.WonderInk, Double(d) * r, low - 7.0 - Double(i) - up, 1.0, 1.0)
+                        Art.Box(dc, Art.WonderInk, Double(d) * r, low - 2.0 - up, 1.0, 1.0)
+                        i += 1
+                    }
+                }
+            }
+        }
+        do {
+            var pass: Int = 0
+            while pass < 2 {
+                do {
+                    var r: Int = from
+                    while r < h {
+                        do {
+                            var c: Int = 0
+                            while c < 9 {
+                                var ch: UInt16 = Art.WonderMap[r][c]
+                                if ch == chr(".") {
+                                    c += 1
+                                    continue
+                                }
+                                var x: Double = Double(c - 4) + round2(sway * (Double(h - 1 - r)) / 6.5)
+                                var y: Double = low - Double(h) + Double(r) - up + (r > 9 ? up * 0.67 : 0.0)
+                                y = round2(y)
+                                if pass == 0 {
+                                    Art.Box(dc, Art.AskEdge, x - 1.0, y, 3.0, 1.0)
+                                    Art.Box(dc, Art.AskEdge, x, y - 1.0, 1.0, 3.0)
+                                } else {
+                                    Art.Box(dc, ch == chr("w") ? Art.WonderLight : ch == chr("o") ? Art.WonderShade : Art.WonderInk, x, y, 1.0, 1.0)
+                                }
+                                c += 1
+                            }
+                        }
+                        r += 1
+                    }
+                }
+                pass += 1
+            }
+        }
+    }
+
+    // 点火用的树枝，头上一小团火
+    static func DrawMatch(_ dc: DrawingContext!, _ s0: Sprite!, _ p: Pet!) {
+        var s: Int = p.BedSide
+        if p.ArmOut > 0.0 {
+            var end: Double = Art.Q(p.ArmOut)
+            var y: Double = -22.0
+            Art.Line(dc, Art.Twig, Double(s) * (end - 2.0), y + 4.0 + p.Quake, Double(s) * p.MatchX, p.MatchY)
+            Art.Side(dc, s0.Body.Fills[0], -s, 8.0, y, end - 14.0, 6.0)
+            Art.Side(dc, s0.Body.Fills[1], -s, 8.0, y + 6.0, end - 14.0, 2.0)
+            Art.Side(dc, s0.Body.Fills[0], -s, end - 6.0, y + p.Quake, 6.0, 6.0)
+            Art.Side(dc, s0.Body.Fills[1], -s, end - 6.0, y + 6.0 + p.Quake, 6.0, 2.0)
+        } else {
+            Art.Line(dc, Art.Twig, Double(s * 20), Art.Hold(p), Double(s) * p.MatchX, p.MatchY)
+        }
+        var m: [String] = Art.LowFires[Int(p.FireT * 9.0) % 2]
+        Art.Sprite1(dc, m, round2(Double(s) * p.MatchX / Art.Cell) - 1.0, round2(p.MatchY / Art.Cell) - 3.0)
     }
 }

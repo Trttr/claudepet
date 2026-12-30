@@ -13,6 +13,7 @@ var now = one
 
 func world(_ seed: Int, _ zones: [Zone] = one, windows: Bool = true) -> Pet {
     let p = Pet(seed)
+    p.ToNewYear = { 1e7 }                                      // 哪天测都一样，不碰上真的跨年
     p.X = 900; p.Y = 450; p.HighFall = 354; now = zones
     p.SetZones(zones)
     if windows { p.SetPlatforms([plat(11, 200, 700, 500, 890), plat(12, 1000, 1300, 700, 918)]) }
@@ -68,8 +69,8 @@ func actions() {
     }
 
     // 关掉的动作不会自己做，点了还是会做
-    p = world(8); p.Off = ",walk,climb,cross,skate,jump,sleep,wave,code,fish,roast,read,snow,"; var busy = false
-    run(p, 10); run(p, 3600, each: { busy = busy || p.Rod > 0 || p.Lap > 0 || p.InBed || p.Skates || p.Chair || p.Logs > 0 || p.Building || p.Hanging }); check(!busy, "关掉的动作还在做")
+    p = world(8); p.Off = ",walk,climb,cross,skate,jump,sleep,wave,code,fish,roast,read,snow,party,"; var busy = false
+    run(p, 10); run(p, 3600, each: { busy = busy || p.Cake != nil || p.Rod > 0 || p.Lap > 0 || p.InBed || p.Skates || p.Chair || p.Logs > 0 || p.Building || p.Hanging }); check(!busy, "关掉的动作还在做")
     p.Do("fish"); check(run(p, 20, until: { p.Rod > 0 }), "关掉以后点了也不做")
 
     // 屏幕全屏了：从边上进到隔壁那块，不越界，以后也不自己走回去
@@ -92,6 +93,32 @@ func actions() {
         }
     }
     p = fresh(2); p.Do("roast"); run(p, 8); p.Grab(); run(p, 0.1); check(p.Logs == 0 && p.Fire == 0 && !p.Bits.contains { $0.Ember || $0.Smoke }, "抓起来火堆还在"); p.Drop(0, 0); run(p, 3)
+
+    // 放烟花：正常、哑炮、跨年，第一下点着或没点着，最后都收干净
+    for kind in 0...2 {
+        for miss in 0...1 {
+            p = fresh(kind * 2 + miss); p.Party = kind; p.Miss = miss; p.Do("party"); var lights = 0, had = false, black = false, kinds: [Int] = []
+            check(run(p, 5, until: { p.Cake != nil }), "烟花筒没摆出来")
+            check(run(p, 120, until: { p.Cake == nil }, each: {
+                if p.Match > 0 && !had { lights += 1 }; had = p.Match > 0; black = black || p.Grime == 1
+                if let c = p.Cake { for r in c.Shells where r.T < 0.02 { kinds.append(r.Kind) } }
+            }), "烟花没放完 \(kind) \(miss)")
+            check(lights == miss + 1 && black == (kind == 1) && kinds.count == [5, 1, 11][kind] && kinds.contains(Rocket.Year) == (kind == 2), "烟花不对 \(kind) \(miss)：点了 \(lights) 次，\(kinds)")
+            check(p.Grime == 0 && p.Match == 0 && p.ArmOut == 0 && p.Shiver < 0 && p.Wonder < 0 && p.Hop == 0, "放完烟花没收拾好")
+        }
+    }
+    p = fresh(2); p.Do("party"); run(p, 6); p.Poke(); run(p, 1); check(p.Cake == nil && p.Match == 0 && p.Shiver < 0, "戳了烟花筒还在")
+    // 零点那次：不乱走、关掉了也放，第一发正好在零点，只放一次；提前被打断就重新来
+    for (calm, poke) in [(false, false), (true, false), (true, true)] {
+        p = fresh(3); p.Calm = calm; p.Off = ",party,"; var left = 60.0, shot = Double.nan, years = 0, was = false, poked = false; p.ToNewYear = { left }
+        run(p, 160, each: {
+            left -= dt; if poke && !poked && left < 12 { poked = true; p.Poke() }
+            let c = p.Cake; if shot.isNaN, c?.Shells.isEmpty == false { shot = left }
+            let y = c?.Shells.contains { $0.Kind == Rocket.Year } == true; if y && !was { years += 1 }; was = y
+        })
+        check(abs(shot) < 0.1 && years == 1 && !p.Gala, "零点的烟花不对 \(calm) \(poke) \(shot) \(years)")
+    }
+    check(Mac.ToNewYear() < 184 * 86400 && Mac.ToNewYear() > -184 * 86400 && Mac.NewYear() >= 2027, "跨年的日子算错了 \(Mac.ToNewYear()) \(Mac.NewYear())")
 
     // 看书：两本书各从自己的第一课学到最后一课，中间的东西不重复，最后椅子收走
     for book in 0...1 {
@@ -143,7 +170,7 @@ func actions() {
     for (k, name) in [(0.5, "迷你"), (1.0, "小"), (2.0, "大")] {
         var up = 0, down = 0
         for seed in 1...6 {
-            let q = Pet(seed); q.HighFall = 1e9; q.Calm = true; q.X = 100 / k; q.Y = 800 / k
+            let q = Pet(seed); q.ToNewYear = { 1e7 }; q.HighFall = 1e9; q.Calm = true; q.X = 100 / k; q.Y = 800 / k
             q.SetZones([zone(0, 1512 / k, 33 / k, 982 / k)]); q.SetPlatforms([plat(Plat.Dock, 226 / k, 1286 / k, 919 / k, 982 / k)])
             run(q, 6); q.Do("climb"); if run(q, 90, until: { q.On?.Id == Plat.Dock && !q.Airborne }) { up += 1 }
             run(q, 1); q.Do("snow"); if run(q, 90, until: { q.Building }) && q.On == nil && q.Y == 982 / k { down += 1 }
@@ -175,13 +202,13 @@ func actions() {
 
 /// 随机折腾 20 分钟（模拟时间），看会不会卡死或跑飞。
 func soak(_ seed: Int) {
-    let r = Random(seed &* 977), p = world(seed, seed % 2 == 0 ? one : two), what = ["snow", "walk", "climb", "cross", "clock", "skate", "jump", "sleep", "wave", "listen", "code", "fish", "news", "roast", "read"]
+    let r = Random(seed &* 977), p = world(seed, seed % 2 == 0 ? one : two), what = ["snow", "walk", "climb", "cross", "clock", "skate", "jump", "sleep", "wave", "listen", "code", "fish", "news", "roast", "read", "party"]
     if seed % 3 == 0 { p.SetPlatforms([plat(Plat.Dock, 226, 1286, 855, 918)] + p.Plats) }
     var quiet = 0.0, seen = p.done, ids = 100
     for i in 0..<(60 * 1200) {
         p.Beat += dt / 0.6; p.Update(dt)
         if i % 60 == 0 {
-            let nums: [Double] = [p.X, p.Y, p.VX, p.VY, p.ArmL, p.ArmR, p.Sink, p.Crouch, p.PomX, p.Tilt, p.Lie, p.Cover, p.HatDown, p.CatchX, p.CatchY, p.Hop, p.TipX, p.TipY, p.LensX, p.LensY]
+            let nums: [Double] = [p.X, p.Y, p.VX, p.VY, p.ArmL, p.ArmR, p.Sink, p.Crouch, p.PomX, p.Tilt, p.Lie, p.Cover, p.HatDown, p.CatchX, p.CatchY, p.Hop, p.TipX, p.TipY, p.LensX, p.LensY, p.MatchX, p.ArmOut, p.Grime]
             let ok = nums.allSatisfy(\.isFinite) && p.X >= 0 && p.X <= now.last!.R && p.Y <= now.last!.Floor + 1 && abs(p.Crouch) < 40 && p.Bits.count < 200
             check(ok, "种子 \(seed) 第 \(i / 60) 秒：状态异常 \(nums)"); if !ok { return }
         }
@@ -216,6 +243,7 @@ func sheet(_ out: String) throws {
         let b = BitmapSource(W / 2, H / 2), dc = DrawingContext(b, Double(W / 2), 150)
         func at(_ x: Double, _ y: Double, _ f: () -> Void) { dc.PushTransform(TranslateTransform(Art.Q(x - p.X), Art.Q(y - p.Ground))); f(); dc.Pop() }
         if let s = p.Scene { at(s.X, s.Ground) { Art.DrawScene(dc, s) } }
+        if let c = p.Cake { at(c.X, c.Ground) { Art.DrawShow(dc, c) } }
         if let g = p.Globe { at(g.X, g.Y) { Art.DrawGlobe(dc, g) } }
         for l in p.Litters { at(l.X, l.Y + 20) { Art.DrawLitter(dc, l) } }
         let me = BitmapSource(144, 80)
@@ -242,6 +270,9 @@ func sheet(_ out: String) throws {
     p = fresh(2); p.Subject = 0; p.Do("read"); when("坐下", p) { p.Dent > 3 }; when("掏眼镜", p, plus: 0.6) { p.Pocket }; when("眼镜掉了", p, plus: 0.3) { p.LensY > 8 && !p.Pocket }
     for (kind, name) in [(Pet.OneOne, "数学书"), (Pet.Muddle, "晕了"), (Pet.Bulb, "想通了"), (Pet.Two, "等于二")] { when(name, p, plus: 1) { p.Bits.contains { $0.Bubble && $0.Kind == kind } } }
     p = fresh(4); p.Subject = 1; p.Do("read"); when("编程书", p, plus: 1) { p.Bits.contains { $0.Bubble && $0.Kind > Pet.Restart && $0.Kind < Pet.Symbols } }
+    p = fresh(2); p.Party = 0; p.Miss = 1; p.Do("party"); when("伸手去点", p, plus: 0.3) { p.ArmOut > 30 }; when("哆嗦", p, plus: 0.6) { p.Shiver > 0 }; when("偷看", p) { p.Squeeze == 4 }; when("放烟花", p, 90, plus: 0.5) { p.Cake.Shells.contains { $0.Age > 0 } }
+    p = fresh(3); p.Party = 1; p.Miss = 0; p.Do("party"); when("怎么没响", p, plus: 1) { p.Wonder > 0 }; when("炸了", p, plus: 0.1) { p.Cake.Blast >= 0 }; when("炸黑了", p, plus: 1.5) { p.Grime == 1 }; when("抖灰", p) { p.Grime < 0.6 }; when("还花着", p, plus: 0.5) { p.Grime <= 0.42 }
+    p = fresh(4); p.Party = 2; p.Miss = 0; p.Do("party"); when("跨年", p, plus: 1.4) { p.Cake?.Shells.contains { $0.Kind == Rocket.Year && $0.Age > 0 } == true }
     p = fresh(3); p.Do("listen"); when("戴耳机", p) { p.Phones > 0.4 }; when("听歌", p, plus: 1.7) { p.Grooving }
     p = fresh(4); p.Do("skate"); when("滑雪橇", p) { abs(p.VX) > 200 }; when("撞墙", p, plus: 0.3) { p.Dizzy }; when("冒星星", p, plus: 0.5) { p.Stars }
     p = fresh(5); var t = 0.0; run(p, 2, each: { t += dt; p.CursorX = p.X + 14 * sin(t * 12); p.CursorY = p.Y - 34 }); snap("抚摸", p)

@@ -310,7 +310,7 @@ class PixelPanel: PixelPage {
     }
 
     func Tasks() -> [[String]] {
-        var list: [[String]] = [["堆雪人", "snow"], ["去散步", "walk"], ["爬窗口", "climb"], ["滑雪橇", "skate"], ["跳一跳", "jump"], ["打招呼", "wave"], ["睡一会儿", "sleep"], ["看时间", "clock"], ["听歌", "listen"], ["写代码", "code"], ["钓鱼", "fish"], ["烤棉花糖", "roast"], ["看书", "read"]]
+        var list: [[String]] = [["堆雪人", "snow"], ["去散步", "walk"], ["爬窗口", "climb"], ["滑雪橇", "skate"], ["跳一跳", "jump"], ["打招呼", "wave"], ["睡一会儿", "sleep"], ["看时间", "clock"], ["听歌", "listen"], ["写代码", "code"], ["钓鱼", "fish"], ["烤棉花糖", "roast"], ["看书", "read"], ["放烟花", "party"]]
         if self.my.TwoScreens {
             list.Add(["去另一屏", "cross"])
         }

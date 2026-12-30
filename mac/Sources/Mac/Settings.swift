@@ -70,4 +70,15 @@ enum Mac {
     static func Language() -> String { (Locale.preferredLanguages.first ?? "").hasPrefix("zh") ? "zh" : "en" }
     static var Open: (String) -> Void = { if let u = URL(string: $0) { NSWorkspace.shared.open(u) } }   // 测试时可以换掉
     static func Two(_ n: Int) -> String { String(format: "%02d", n) }
+
+    /// 离得最近的跨年零点：7 月以前算今年的，以后算明年的。
+    static func NewYear() -> Int { Calendar(identifier: .gregorian).component(.year, from: Date().addingTimeInterval(183 * 86400)) }
+    /// 离那个零点还有多少秒，过了就是负的。
+    static func ToNewYear() -> Double {
+        (Calendar(identifier: .gregorian).date(from: DateComponents(year: NewYear(), month: 1, day: 1)) ?? .distantFuture).timeIntervalSinceNow
+    }
+    /// 只留下 f 说要留的格子，别的擦掉。
+    static func Keep(_ b: BitmapSource!, _ f: (Int, Int) -> Bool) {
+        for j in 0..<b.PixelHeight { for i in 0..<b.PixelWidth where !f(i, j) { b.px[j * b.PixelWidth + i] = 0 } }
+    }
 }

@@ -2,7 +2,7 @@ import AppKit
 
 /// 把 Pet 接到桌面上：定时推进、摆窗口、处理鼠标。对应 Windows 版的 Program.cs。
 final class Program: NSObject, NSApplicationDelegate {
-    private static let winW = 288.0, winH = 160.0, footY = 136.0, globeW = 64.0, globeH = 60.0, sceneBelow = 4.0, litterW = 80.0, litterH = 64.0
+    private static let winW = 288.0, winH = 160.0, footY = 136.0, globeW = 64.0, globeH = 60.0, sceneBelow = 4.0, litterW = 80.0, litterH = 64.0, fireW = 320.0, fireH = 264.0
     private static let grip = 30.0            // 拎包袱时，手（鼠标）在包袱底部上方多高
     private static let frame = 1.0 / 12       // 像素动画：每秒 12 帧
 
@@ -10,11 +10,12 @@ final class Program: NSObject, NSApplicationDelegate {
     let pet = Pet(Int.random(in: 0 ... .max))
     let my = Choices()
     private let snowWin = Overlay(SnowScene.HalfW * 2, SnowScene.Height + sceneBelow, SnowScene.HalfW, SnowScene.Height, order: 0)
+    private let fireWin = Overlay(fireW, fireH, fireW / 2, fireH - 4, order: 1)      // 烟花筒和天上的烟花
     private let globeWin = Overlay(globeW, globeH, globeW / 2, globeH - 4, order: 2)
     private let petWin = Overlay(winW, winH, winW / 2, footY, order: 3)
     private let litterWins = (0..<Pet.MaxLitter).map { _ in Overlay(litterW, litterH, litterW / 2, litterH / 2 + 20, order: 1) }   // 扔掉的杂物，一件一个窗口
     private var littered = [Litter?](repeating: nil, count: Pet.MaxLitter), litterLook = [Int](repeating: -1, count: Pet.MaxLitter)
-    private var windows: [Overlay] { [snowWin] + litterWins + [globeWin, petWin] }
+    private var windows: [Overlay] { [snowWin, fireWin] + litterWins + [globeWin, petWin] }
 
     private var tray: NSStatusItem?, timer: Timer?, checker: Timer?, activity: NSObjectProtocol?
     private var menu: PixelMenu?, panel: PixelPanel?, book: PixelBook?, log: PixelLog?
@@ -26,7 +27,8 @@ final class Program: NSObject, NSApplicationDelegate {
     private var photo: BitmapSource?
     private var last = CACurrentMediaTime(), sincePaint = 0.0, ticks = 0, followUntil = 0.0
     private var taken: [Bool] = [], hiddenAt = 0.0      // 哪块屏幕正被全屏的程序占着；从什么时候开始躲的
-    private var hidden = false, pressed = false, hadScene = false, globePressed = false
+    private var hidden = false, pressed = false, hadScene = false, hadFire = false, globePressed = false
+    private var fireStill = 0                 // 烟花停下来以后再画几次，最后的样子才画得上
     private var handle = 0                    // globeWin 现在是什么：0 空，1 盖在雪人上接鼠标，2 雪花球或包袱
     private var downAt = CGPoint.zero, lastCur = CGPoint.zero, grab = CGPoint.zero, velX = 0.0, velY = 0.0
 
@@ -36,6 +38,7 @@ final class Program: NSObject, NSApplicationDelegate {
         petWin.paint = { [unowned self] in Art.DrawPet($0, sprite, pet) }
         petWin.paintFront = { [unowned self] in Art.DrawHands($0, sprite, pet) }
         snowWin.paint = { [unowned self] in if pet.Scene != nil { Art.DrawScene($0, pet.Scene) } }
+        fireWin.paint = { [unowned self] in if pet.Cake != nil { Art.DrawShow($0, pet.Cake) } }
         globeWin.paint = { [unowned self] in if pet.Globe != nil { Art.DrawGlobe($0, pet.Globe) } else if pet.CanPack { Art.DrawTouch($0) } }
         for (i, w) in litterWins.enumerated() { w.paint = { [unowned self] in if let l = littered[i] { Art.DrawLitter($0, l) } } }
         pet.Snap = { [unowned self] _ in shoot() }
@@ -108,7 +111,7 @@ final class Program: NSObject, NSApplicationDelegate {
         sincePaint += dt
         let smooth = pet.Dragging || pet.Airborne || pet.Shaking || pet.Sliding || pet.Tucking || pet.Angle != 0 || carried
             || (pet.Globe != nil && (pet.Globe.Held || pet.Globe.VY > 0)) || (pet.Scene != nil && pet.Scene.VY > 0)
-        if !smooth, sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
+        if !smooth, sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Cake != nil || pet.Grime > 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Self.frame) { return }
         sincePaint = 0
         paint()
     }
@@ -125,6 +128,13 @@ final class Program: NSObject, NSApplicationDelegate {
         if let sc { snowWin.move((Art.Q(sc.X) - SnowScene.HalfW) * u, (sc.Ground - SnowScene.Height) * u) }
         if sc?.Dirty ?? hadScene || (sc != nil) != hadScene { snowWin.redraw() }
         hadScene = sc != nil
+
+        let w = pet.Cake
+        if let w { fireWin.move((Art.Q(w.X) - Self.fireW / 2) * u, (w.Ground - Self.fireH + 4) * u) }
+        let moving = w?.Moving ?? true
+        if w == nil ? hadFire : moving || !hadFire || fireStill < 3 { fireWin.redraw() }
+        fireStill = moving ? 0 : fireStill + 1
+        hadFire = w != nil
 
         let g = pet.Globe, kind = g != nil ? 2 : pet.CanPack ? 1 : 0
         if let g { globeWin.move((g.X - Self.globeW / 2) * u, (g.Y - Self.globeH + 4) * u) }
@@ -167,7 +177,7 @@ final class Program: NSObject, NSApplicationDelegate {
         displays = Display.all()                                 // Dock 移动或自动隐藏时没有通知
         taken = displays.map(desktop.fullscreen)
         let now = CACurrentMediaTime(), here = displayIndex(pet.X, pet.Y)
-        var full = !pet.Dragging && here >= 0 && taken[here], there = -1   // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
+        var full = !pet.Dragging && !pet.Gala && here >= 0 && taken[here], there = -1   // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
         if full, !hidden { hiddenAt = now }
         if full, now - hiddenAt > 1.2, !my.Calm {
             updateBounds()
@@ -192,6 +202,7 @@ final class Program: NSObject, NSApplicationDelegate {
         let all: CGFloat = hidden ? 0 : 1
         petWin.alphaValue = all
         snowWin.alphaValue = pet.Scene.map { alpha($0.X, $0.Ground) } ?? all
+        fireWin.alphaValue = pet.Gala ? 1 : pet.Cake.map { alpha($0.X, $0.Ground) } ?? all
         globeWin.alphaValue = pet.Globe.map { $0.Held ? 1 : alpha($0.X, $0.Y) } ?? snowWin.alphaValue
         for (i, w) in litterWins.enumerated() { w.alphaValue = littered[i].map { alpha($0.X, $0.Y) } ?? all }
         if hidden { for w in windows { w.ignoresMouseEvents = true } }
@@ -234,6 +245,7 @@ final class Program: NSObject, NSApplicationDelegate {
         px = new
         pet.X *= k; pet.Y *= k
         if pet.Building { pet.Interrupt(); pet.Scene = nil }
+        if pet.Cake != nil { pet.Interrupt(); pet.Cake = nil }
         if let s = pet.Scene { s.X *= k; s.Ground *= k; s.Dirty = true }
         if let g = pet.Globe { g.X *= k; g.Y *= k }
         for l in pet.Litters { l.X *= k; l.Y *= k }

@@ -321,7 +321,7 @@ class Parser:
 
 # ---------- 写成 Swift ----------
 SWIFT = {'in', 'is', 'as', 'self', 'repeat', 'where', 'let', 'var', 'func', 'init', 'default', 'case', 'extension', 'guard', 'defer', 'import', 'super', 'true', 'false', 'nil', 'operator', 'internal', 'protocol', 'some', 'any'}
-MATH = {'Floor': 'floor', 'Ceiling': 'ceil', 'Sqrt': 'sqrt', 'Sin': 'sin', 'Cos': 'cos', 'Pow': 'pow', 'Exp': 'exp', 'Round': 'round2'}
+MATH = {'Floor': 'floor', 'Ceiling': 'ceil', 'Sqrt': 'sqrt', 'Sin': 'sin', 'Cos': 'cos', 'Pow': 'pow', 'Exp': 'exp', 'Atan2': 'atan2', 'Round': 'round2'}
 NUM = {'int', 'double', 'char'}
 
 def name(n): return rules.MEMBER.get(n, f'`{n}`' if n in SWIFT else n)
@@ -414,7 +414,7 @@ class Writer:
             if o and o.startswith('class:'):
                 c = o[6:]
                 if c in s.c and s.c[c].kind == 'enum': return c
-                if n in s.c: return 'class:' + n
+                if n in s.c and not s.find(c, n): return 'class:' + n
                 o = c
             o = (o or '').rstrip('?')
             if n in ('Length', 'Count') and (o == 'string' or elem(o)): return 'int'
@@ -770,6 +770,12 @@ class Writer:
         else: s.stmts(m.body[1])
         s.d -= 1; s.put('}')
 
+def merged(text, more, cls):                                  # 拆在另一个文件里的 partial 类：把那一半接到最后
+    body = more[more.index(f'partial class {cls}\n{{\n') + len(f'partial class {cls}\n{{\n'):].rstrip()
+    if not body.endswith('}') or '\n}' in body[:-1]: sys.exit(f'{cls} 的另一半后面还有别的东西')
+    at = text.index(f'partial class {cls}\n{{\n'); end = text.index('\n}', at)
+    return text[:end] + '\n\n' + body[:-1].rstrip() + text[end:]
+
 def main(src, dst):
     src, dst = pathlib.Path(src), pathlib.Path(dst)
     stub = Parser(rules.STUBS).file()
@@ -777,6 +783,7 @@ def main(src, dst):
     files, every = {}, list(stub)
     for f in rules.FILES:
         text = (src / f).read_text('utf-8-sig')
+        for more, cls in rules.MERGE.get(f, []): text = merged(text, (src / more).read_text('utf-8-sig'), cls)
         for old, new in rules.PATCH.get(f, []):
             if text.count(old) != 1: sys.exit(f'{f}：要替换的这段出现了 {text.count(old)} 次，远端可能改过，请看看 tools/rules.py：\n{old}')
             text = text.replace(old, new)

@@ -1,6 +1,7 @@
 """转换规则：转哪些文件、哪些地方先改一改、哪些由 Mac 版自己写（在 Sources/Mac 里）。"""
 
-FILES = ['Snow.cs', 'Fishes.cs', 'Pet.cs', 'Rhythm.cs', 'Art.cs', 'Words.cs', 'Letters.cs', 'Panel.cs', 'Book.cs', 'Log.cs']
+FILES = ['Snow.cs', 'Fishes.cs', 'Fireworks.cs', 'Pet.cs', 'Rhythm.cs', 'Art.cs', 'Words.cs', 'Letters.cs', 'Panel.cs', 'Book.cs', 'Log.cs']
+MERGE = {'Pet.cs': [('FirePet.cs', 'Pet')], 'Art.cs': [('FireArt.cs', 'Art')]}      # 一个类拆成两个文件的，先接起来
 
 RENAME = {'Globe': 'SnowGlobe'}                               # 类名：Pet 里有同名的字段，Swift 分不清
 MEMBER = {'Type': 'Typing', 'max': 'hi', 'min': 'lo'}                                   # 成员名：Swift 里有别的意思
@@ -15,11 +16,21 @@ SKIP = {
 
 # 转换前先替换。每段必须正好出现一次，对不上就停下来报告
 PATCH = {
+    'Fireworks.cs': [
+        ('if (Out >= 0 && (Out += dt) > .45) Out = -1;',
+         'if (Out >= 0) Out += dt;\n        if (Out > .45) Out = -1;'),
+        ('if (Blast >= 0 && (Blast += dt) > .6) Blast = -1;',
+         'if (Blast >= 0) Blast += dt;\n        if (Blast > .6) Blast = -1;'),
+    ],
     'Fishes.cs': [
         ('            var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#" + s.Substring(1))); b.Freeze();\n            f.Ink[s[0]] = b;', '            f.Ink[s[0]] = Art.B("#" + s.Substring(1));'),
         ('    static Fish()\n    {\n        foreach (var f in All)\n        {\n            for (int i = 0; i < Odds.Length; i++) if (Odds[i] == f.Name) f.Odd = i + 1;\n            f.Junk = f.Name == "缺失贴图" || f.Name == "靴子" || f.Name == "空罐头" || f.Name == "水草";\n            f.Rare = f.Name == "黄金鱼" || f.Name == "腔棘鱼" || f.Name == "鲸鲨";\n        }\n    }\n', ''),
         ('Heavy = heavy, Map = map };', 'Heavy = heavy, Map = map };\n        f.Odd = name == "手绘鱼" ? 1 : name == "斗鸡眼鱼" ? 2 : name == "缺失贴图" ? 3 : 0;\n        f.Junk = f.Odd == 3 || name == "靴子" || name == "空罐头" || name == "水草";\n        f.Rare = name == "黄金鱼" || name == "腔棘鱼" || name == "鲸鲨";') ],
     'Pet.cs': [
+        ('                    wait = gaps[at++];\n',
+         '                    wait = gaps[at]; at++;\n'),
+        ('                if (at < plan.Length && (wait -= dt) <= 0)\n',
+         '                if (at < plan.Length) wait -= dt;\n                if (at < plan.Length && wait <= 0)\n'),
         ('    public long Id;\n    public double L, R, Y, Bottom, WinL, WinR;', '    public const long Dock = 4611686018427387904;             // Mac 的 Dock 当成一个特殊的窗口\n    public long Id;\n    public double L, R, Y, Bottom, WinL, WinR;'),
         ('''    // 很晚了：走到时间旁边，把时间拔出来放在胸前，拍一拍给你看，再塞回去，伸个懒腰，示范一下睡觉
 ''', '''    // 很晚了：手往旁边一伸掏出一块时间牌子，放在胸前拍一拍给你看，再收起来，伸个懒腰，示范一下睡觉（原版是从任务栏上拔，Mac 的时钟不在脚边）
@@ -96,16 +107,44 @@ PATCH = {
         ('Kind = blown++ % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -32, VX = -s * 5, VY = -13, Life = 1.3 });', 'Kind = blown % 2, X = -s * (Phones > 0 ? 34 : 29), Y = -32, VX = -s * 5, VY = -13, Life = 1.3 });\n            if (t >= blown * .62) blown++;'),
         ('            if ((next -= dt) <= 0)\n', '            next -= dt;\n            if (next <= 0)\n'),
         ('if (lately.Contains(f) || (r -= f.Chance) >= 0) continue;', 'if (lately.Contains(f)) continue;\n            r -= f.Chance;\n            if (r >= 0) continue;'),
+        # 放烟花：日期换成“离跨年零点还有多少秒”
+        ('    public Func<DateTime> Now = () => DateTime.Now;',
+         '    public Func<double> ToNewYear = () => Mac.ToNewYear();   // 离最近的跨年零点还有多少秒，过了就是负的'),
+        ('    bool Eve { get { var n = Now(); return n.Month == 12 && n.Day == 31 && n.Hour >= 18 || n.Month == 1 && n.Day == 1; } }',
+         '    bool Eve { get { double n = ToNewYear(); return n <= 21600 && n > -86400; } }'),
+        ('        var n = Now();\n        var y = n.AddSeconds(25);\n        return y.Month == 1 && y.Day == 1 && y.Hour == 0 && y.Minute < 10 && wished != y.Year;',
+         '        double n = ToNewYear();\n        return n <= 25 && n > -575 && wished != Mac.NewYear();'),
+        ('    bool Soon { get { var n = Now(); return n.Month == 12 && n.Day == 31 && n.TimeOfDay.TotalSeconds > 86400 - 90 && wished != n.Year + 1; } }',
+         '    bool Soon { get { double n = ToNewYear(); return n > 0 && n < 90 && wished != Mac.NewYear(); } }'),
+        ('int y = Now().AddSeconds(25).Year;',
+         'int y = Mac.NewYear();'),
+        ('        var toGo = new DateTime(Now().Year, 12, 31).AddDays(1) - Now();                   // 离零点还有多久',
+         '        double toGo = ToNewYear();                            // 离零点还有多久'),
+        ('kind == 2 && toGo.TotalSeconds < 30',
+         'kind == 2 && toGo > 0 && toGo < 30'),
+        ('Number = Now().AddMonths(1).Year',
+         'Number = Mac.NewYear()'),
+        ('Math.Max(2, (new DateTime(Now().AddHours(1).Year, 1, 1) - Now()).TotalSeconds)',
+         'Math.Max(2, ToNewYear())'),
         ('        IEnumerator<int> w = WalkTo(target, 16).GetEnumerator();\n        while (w.MoveNext()) {', '        foreach (var _ in WalkTo(target, 16)) {') ],
     'Rhythm.cs': [
         ('Array.Clear(hit, 0, N);', 'for (int i = 0; i < N; i++) hit[i] = 0;'),
         ('shortAvg += (e - shortAvg) * Bin / .8;', 'bins++; shortAvg += (e - shortAvg) * Bin / .8;'),
         ('1.0 / ++bins', '1.0 / bins') ],
     'Art.cs': [
+        ('        double n = (Hash(i, j) * (1 - a) + Hash(i + 1, j) * a) * (1 - b) + (Hash(i, j + 1) * (1 - a) + Hash(i + 1, j + 1) * a) * b;',
+         '        double up = Hash(i, j) * (1 - a) + Hash(i + 1, j) * a, dn = Hash(i, j + 1) * (1 - a) + Hash(i + 1, j + 1) * a;\n        double n = up * (1 - b) + dn * b;'),
+        ('                    Box(dc, w.Burnt ? SmokeInk[r < Jag[c] + 1 || c == 12 || r == 9 ? 2 : (r * 5 + c * 3) % 7 == 0 ? 1 : 0] : CakeInk[CakeMap[r][c]], x - 6 + c, y + r, 1, 1);',
+         '                    int dark = r < Jag[c] + 1 || c == 12 || r == 9 ? 2 : (r * 5 + c * 3) % 7 == 0 ? 1 : 0;\n                    Brush ink = w.Burnt ? SmokeInk[dark] : CakeInk[CakeMap[r][c]];\n                    Box(dc, ink, x - 6 + c, y + r, 1, 1);'),
         ('new RenderTargetBitmap(LieSize, LieSize, 96, 96, PixelFormats.Pbgra32)', 'new RenderTargetBitmap(LieSize, LieSize)'),
         ('new RenderTargetBitmap(80, 40, 96, 96, PixelFormats.Pbgra32)', 'new RenderTargetBitmap(80, 40)'),
         ('var k = f.Ink[ch].Color;', 'var k = f.Ink[ch];'),
         ('((SolidColorBrush)Candy[n]).Color', 'Candy[n]'),
+        # 灰一块一块掉：Mac 的画笔只会按矩形裁剪
+        ('        if (p.Grime < 1)\n        {\n            DrawFigure(dc, s, p);\n            var g = new StreamGeometry();\n            using (var c = g.Open())\n                for (int y = -30; y < 0; y++)\n                {\n                    int from = 99;\n                    for (int x = -15; x <= 15; x++)\n                    {\n                        bool eye = y >= -16 && y < -10 && (x >= -8 && x < -2 || x >= 2 && x < 8);\n                        bool on = x < 15 && (eye ? .5 : Stain(x, y)) < p.Grime;\n                        if (on && from == 99) from = x;\n                        if (on || from == 99) continue;\n                        double l = (from + Math.Round(p.Lean)) * Cell, r = (x + Math.Round(p.Lean)) * Cell, t = y * Cell;\n                        c.BeginFigure(new Point(l, t), true, true);\n                        c.LineTo(new Point(r, t), false, false); c.LineTo(new Point(r, t + Cell), false, false); c.LineTo(new Point(l, t + Cell), false, false);\n                        from = 99;\n                    }\n                }\n            g.Freeze();\n            dc.PushClip(g);\n        }\n        grimy = true;\n        DrawFigure(dc, s.Black, p);\n        grimy = false;\n        if (p.Grime < 1) dc.Pop();\n',
+         '        grimy = true;\n        if (p.Grime >= 1) DrawFigure(dc, s.Black, p);\n        else\n        {\n            grimy = false; DrawFigure(dc, s, p); grimy = true;\n            Render(soot, 80, 120, d => DrawFigure(d, s.Black, p));\n            double lean = Math.Round(p.Lean);                 // 先画到小图上，把已经掉了灰的格子擦掉\n            Mac.Keep(soot, (i, j) => Dirty(i - 40 - (int)lean, j - 60, p.Grime));\n            dc.DrawImage(soot, new Rect(-80, -120, 160, 160));\n        }\n        grimy = false;\n'),
+        ('    static bool grimy;\n',
+         '    static bool grimy;\n    static readonly RenderTargetBitmap soot = new RenderTargetBitmap(80, 80);\n    static bool Dirty(int x, int y, double grime)\n    {\n        if (x < -15 || x > 14 || y < -30 || y > -1) return false;\n        bool eye = y >= -16 && y < -10 && (x >= -8 && x < -2 || x >= 2 && x < 8);\n        return (eye ? .5 : Stain(x, y)) < grime;\n    }\n'),
         ('text -= Length(line++) + 1;', '{ text -= Length(line) + 1; line++; }') ],
     'Words.cs': [
         ('CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh" : "en"', 'Mac.Language()'),
@@ -153,7 +192,7 @@ class RectangleGeometry { RectangleGeometry(Rect r); }
 class BitmapSource { int PixelWidth, PixelHeight; int[] Px; BitmapSource(int w, int h); }
 class DrawingContext { void DrawRectangle(Color c, object pen, Rect r); void PushTransform(TranslateTransform t); void PushClip(RectangleGeometry g); void Pop(); void DrawImage(BitmapSource b, Rect r); }
 class Part { List<Rect> Rects; List<Color> Fills; Rect Box; void Draw(DrawingContext dc); }
-class Sprite { Part Body, ArmL, ArmR, Eyes; List<Part> Feet, Others; }
+class Sprite { Part Body, ArmL, ArmR, Eyes; List<Part> Feet, Others; Sprite Black; }
 class Pix { static Color Ink, Paper, Card, Edge, Faint, Clay, Dark, Light, White; static Color C(int v); Pix(int w, int h);
     void Fill(Color c, int x, int y, int w, int h); void Block(Color c, int x, int y, int w, int h); int Wide(string s); void Text(string s, Color c, int x, int y);
     void Center(string s, Color c, Rectangle r); void Map(string[] m, Color c, int x, int y); }
@@ -165,5 +204,5 @@ class Entry { int Count; string Day; }
 static class Basket { static Entry Of(Fish f); static Entry Shiny(Fish f); static int Kinds, Shinies; }
 static class Settings { static string Get(string name, string otherwise); static int GetInt(string name, int otherwise); static Color GetColor(string name, Color otherwise); static void Set(string name, string v); static void Set(string name, Color c); }
 static class Updates { static Is Now; static Version? Next; static Version Mine; static string? Said; static string Web; static string Show(Version v); }
-static class Mac { static string Language(); static void Open(string page); static string Two(int n); }
+static class Mac { static string Language(); static void Open(string page); static string Two(int n); static double ToNewYear(); static int NewYear(); static void Keep(BitmapSource b, Func<int, int, bool> f); }
 '''

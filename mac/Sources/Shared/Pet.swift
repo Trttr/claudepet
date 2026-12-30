@@ -478,6 +478,8 @@ class Pet: Obj {
             a = go { try self.Reading() }
         case "news":
             a = go { try self.Tell() }
+        case "party":
+            a = go { try self.Fireworks() }
         default: break
         }
         self.act = Routine(go { try self.AfterLanding(a) })
@@ -495,6 +497,10 @@ class Pet: Obj {
             self.Scene.StartMelt()
         }
         self.Building = false
+        self.CutShort()
+        if self.Cake != nil {
+            self.Cake.Clear()   // 烟花筒收走，已经飞上天的让它放完
+        }
         self.act = nil
         self.free = false
         if self.Hanging {
@@ -581,6 +587,11 @@ class Pet: Obj {
         self.Drops = 0
         self.Happy = false; self.Fond = false
         self.hatTip = 0.0
+        self.Match = 0.0
+        self.Grime = 0.0
+        self.Shiver = -1.0; self.Wonder = -1.0
+        self.ArmOut = 0.0
+        self.Wince = 0
         self.BookBack = false; self.LensOn = false; self.Pocket = false; self.Paw = false; self.Chair = false
         self.Turning = 0.0; self.Dent = 0.0; self.Lens = 0.0; self.Book = 0.0
         self.Glint = -1.0; self.PageT = -1.0; self.Poof = -1.0
@@ -616,6 +627,7 @@ class Pet: Obj {
         self.Grabbed = self.Dragging ? self.Grabbed + self.dt : 0.0
         self.Sense()
         self.Feel()
+        self.Welcome()
         if !self.Dragging {
             self.Footing()   // 先确认脚下还在，再继续动作
             if self.free && self.Music && !self.wearing && !self.Airborne && self.VX == 0.0 && self.greeted {
@@ -722,6 +734,13 @@ class Pet: Obj {
             }
         }
         self.Embers()
+        if self.Cake != nil {
+            self.Cake.Update(self.dt)
+            if self.Cake.Gone {
+                self.Cake = nil
+            }
+        }
+        self.fireIn -= self.dt
         self.FlySled()
         for b in self.Bits {
             if b.Stay {
@@ -1519,6 +1538,9 @@ class Pet: Obj {
         if self.Late && self.nudgeIn <= 0.0 {
             return go { try self.Nudge() }
         }
+        if self.Eve && self.Due {
+            return go { try self.Fireworks() }
+        }
         var r: Int = self.rnd.Next(100)
         if self.Ok("climb") && (self.done == 2 || self.done == 3 || r < (self.On != nil ? 40 : 22)) {
             return self.Explore()
@@ -1558,7 +1580,10 @@ class Pet: Obj {
         if self.readIn < 0.0 && self.Ok("read") && self.rnd.Next(100) < 60 {
             return go { try self.Reading() }
         }
-        if self.snowIn < 0.0 && self.Ok("snow") && self.Scene == nil && self.Globe == nil {
+        if self.Due && self.rnd.Next(100) < 60 {
+            return go { try self.Fireworks() }
+        }
+        if self.snowIn < 0.0 && self.Ok("snow") && !self.Soon && self.Scene == nil && self.Globe == nil {
             return go { try self.BuildSnowman() }
         }
         if self.Ok("wave") {
@@ -5633,5 +5658,693 @@ class Pet: Obj {
         }
         self.tArmR = 0.0; self.tArmL = 0.0
         try self.Wait(0.3)
+    }
+    var Cake: FireShow!
+    var Match: Double = 0
+    var MatchX: Double = 0
+    var MatchY: Double = 0   // 点火的树枝拿出来没有，火头在哪（X 朝烟花筒那边为正）
+    var ArmOut: Double = 0
+    var Quake: Double = 0   // 点火那只手伸到离身子中心多远，0 是没在伸；哆嗦时往下掉多少
+    var Grime: Double = 0   // 身上还有多少灰，1 是全黑
+    var Shiver: Double = -1.0
+    var Wonder: Double = -1.0   // 发抖多久了；冒问号多久了
+    static let CakeX: Double = 52.0   // 烟花筒离它多远
+    var Party: Int = -1   // 指定下一次放什么（试看用）：0 正常，1 哑炮，2 跨年，-1 自己定
+    var FuseFor: Double = 0.0   // 引线烧多少秒，0 就是随机（试看用）
+    var Sky: Double = 170.0   // 能放多高
+    var fireIn: Double = 540.0   // 还有多久才可能再放
+    var wished: Int = 0   // 哪一年的零点已经放过了
+    // 12 月 31 日傍晚到 1 月 1 日：放得勤一点
+    var ToNewYear: (() -> Double)! = { () -> Double in Mac.ToNewYear() }   // 离最近的跨年零点还有多少秒，过了就是负的
+
+    var Eve: Bool {
+        var n: Double = self.ToNewYear()
+        return n <= 21600.0 && n > -86400.0
+    }
+
+    // 快到零点了（提前 25 秒开始准备），或者刚过不到十分钟：该放跨年的了。一年只放一次
+    func Midnight() -> Bool {
+        var n: Double = self.ToNewYear()
+        return n <= 25.0 && n > -575.0 && self.wished != Mac.NewYear()
+    }
+
+    // 离跨年零点不到一分半：先别开始放普通的，也别堆雪人，免得撞上
+    var Soon: Bool {
+        var n: Double = self.ToNewYear()
+        return n > 0.0 && n < 90.0 && self.wished != Mac.NewYear()
+    }
+
+    var Due: Bool {
+        return self.fireIn < 0.0 && self.Ok("party") && !self.Soon
+    }
+    // 零点这一次只要程序开着就放：不乱走、关掉了放烟花、正在全屏，都不管。Gala：该放了，或者正在放
+    var gala: Bool = false
+    var popped: Bool = false   // popped：已经有飞上天的了
+
+    var Gala: Bool {
+        return self.gala || self.Midnight()
+    }
+
+    // 手头的事放下，去放跨年烟花。正被拎着、飞着、挂着、堆着雪人的时候等一等
+    func Welcome() {
+        if self.gala || !self.Midnight() || self.Dragging || self.Airborne || self.Hanging || self.Building || self.Shift != 0.0 {
+            return
+        }
+        self.greeted = true
+        var y: Int = Mac.NewYear()
+        self.Party = 2
+        self.Do("party")
+        self.wished = y
+        self.gala = true
+        self.popped = false
+    }
+
+    // 还没飞上天就被打断：不算放过，待会儿重新来
+    func CutShort() {
+        if self.gala && !self.popped {
+            self.wished = 0
+        }
+        self.gala = false
+    }
+
+    // 火头往引线那边够，手一直在哆嗦。胳膊最多伸到平时的两倍多一点
+    func Grope(_ x: Double, _ secs: Double) throws {
+        var from: Double = self.MatchX
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                self.MatchX = from + (x - from) * Pet.Smooth(min(1.0, t / secs))
+                self.Quake = Int(self.Breath / 0.09) % 2 == 0 ? 2.0 : 0.0
+                self.MatchY = -17.0 + self.Quake
+                self.ArmOut = max(20.0, min(34.0, self.MatchX - 12.0))
+                self.blink = max(self.blink, 0.5)
+                try tick()
+                t += self.dt
+            }
+        }
+        self.MatchX = x
+    }
+    var Miss: Int = -1   // 第一下：0 一定点着，1 一定没点着，-1 各一半
+
+    // 掏出小火把，倒退两步，伸长了手去点，然后快跑。shy：中间吓得缩回来一次；hit：真的点着了，不然是闭着眼戳空了
+    func Ignite(_ s: Int, _ shy: Bool, _ hit: Bool) throws {
+        self.Match = 1.0
+        self.MatchX = 26.0
+        self.MatchY = -34.0
+        self.Raise(0.5)
+        self.gazeY = 0.0
+        try self.Wait(0.45)
+        if shy {
+            self.Nod = 2.0
+            try self.Wait(0.12)
+            self.Nod = 0.0
+            try self.Wait(0.25)
+        }
+        try every({
+            self.gazeX = Double(s); self.tTurn = self.gazeX
+        }) { try self.WalkTo(self.X - Double(s * 16), 26.0) }
+        self.gazeX = Double(s); self.tTurn = self.gazeX
+        self.Raise(0.0)
+        var need: Double = abs(self.Cake.X - self.X) - 25.0   // 引线头离它多远
+        self.tTilt = Double(-s * 3)
+        self.tSink = 3.0   // 身子往后仰，眯着眼，另一只手不动
+        self.ArmOut = 22.0
+        self.MatchX = 32.0
+        self.MatchY = -24.0
+        self.tEye = 0.3
+        if shy {
+            try self.Grope(need - 9.0, 0.75)
+            self.Wince = 3
+            self.tLean = -Double(s)   // 差一点，吓得缩回来
+            try self.Grope(need - 18.0, 0.13)
+            self.Wince = 2
+            try self.Grope(need - 18.0, 0.4)
+            self.Wince = 0
+            self.tEye = 0.3
+            self.tLean = 0.0
+            try self.Grope(need - 18.0, 0.35)
+        }
+        try self.Grope(need - (hit ? 3.0 : 12.0), 0.9)
+        self.Wince = 2   // 最后一下不敢看
+        try self.Grope(need - (hit ? 0.0 : 7.0), 0.4)
+        if hit {
+            self.Cake.Lit = true
+            try self.Grope(need, 0.3)
+            self.Wince = 0
+            self.tEye = 1.3   // 睁眼一看：着了！
+            try self.Grope(need, 0.22)
+        } else {
+            try self.Grope(need - 7.0, 0.3)
+        }
+        var mx: Double = Double(s) * self.MatchX
+        var my: Double = self.MatchY
+        self.Match = 0.0
+        self.ArmOut = 0.0
+        self.tTilt = 0.0
+        self.tSink = 0.0
+        self.tEye = 1.0
+        self.Hands(0.7)
+        if !hit {
+            self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Stay = true; o.Kind = 1; o.X = mx; o.Y = my; o.VY = -18.0; o.Life = 0.9 })   // 小火把灭了
+        }
+        try self.WalkTo(self.X - Double(s * 32), 92.0)
+        self.Wince = 0
+        self.Dust(3)
+    }
+
+    // 躲在远处，缩着身子发抖，眼睛一直盯着烟花筒
+    func Cower(_ s: Int, _ secs: Double, _ left: Double) throws {
+        self.gazeX = Double(s); self.tTurn = self.gazeX
+        self.gazeY = 0.4
+        self.tSink = 6.0
+        self.Hands(1.0)
+        self.tEye = 1.1
+        self.hatTip = 0.0
+        var from: Double = self.Cake.Fuse
+        if self.Shiver < 0.0 {
+            self.Shiver = 0.0
+            if self.fit > 0.0 {
+                self.NextFit()
+            }
+        }
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                self.Cake.Fuse = from + (left - from) * t / secs   // 引线烧到只剩 left
+                self.Shiver += self.dt
+                self.Tremble()
+                try tick()
+                t += self.dt
+            }
+        }
+    }
+    // 一轮：闭紧眼睛哆嗦 1.1 秒，睁一只眼偷看（最少 .6 秒），两只都睁开看（最少 .65 秒），赶紧又缩回去。偷看多久每轮都不一样
+    static let Fit: Double = 1.1
+    var fit: Double = 1.0
+    var one: Double = 0.6
+    var both: Double = 0.65
+
+    var Shaky: Bool {
+        return self.Shiver >= 0.0 && self.fit < Pet.Fit
+    }
+    var Wince: Int = 0   // 不在哆嗦时也可以用这些眼睛，编号同下
+
+    // 眼睛：0 睁着，1 刚要闭上的一条线，2 使劲闭 > <，3 使劲那一下，往中间挤，4 只睁开靠烟花筒那只
+    var Squeeze: Int {
+        if self.Shiver < 0.0 {
+            return self.Wince
+        }
+        if self.fit < 0.04 || self.fit >= Pet.Fit + self.one + self.both {
+            return 1
+        }
+        return self.fit < 0.14 ? 3 : self.fit < Pet.Fit ? 2 : self.fit < Pet.Fit + self.one ? 4 : 0
+    }
+
+    func NextFit() {
+        self.fit = 0.0
+        self.one = 0.6 + self.rnd.NextDouble() * 0.9
+        self.both = 0.65 + self.rnd.NextDouble() * 1.4
+    }
+
+    func Tremble() {
+        self.fit += self.dt
+        if self.fit >= Pet.Fit + self.one + self.both + 0.05 {
+            self.NextFit()
+        }
+        self.blink = max(self.blink, 0.5)   // 偷看的时候别正好眨眼
+        self.Lean = self.Shaky && Int(self.Shiver / 0.1) % 2 == 0 ? 0.5 : 0.0; self.tLean = self.Lean
+        self.pomPull = self.Lean * 3.0
+        self.tSink = self.Shaky ? 7.0 : self.fit < Pet.Fit + self.one ? 4.5 : 3.0
+        self.tEye = 1.0   // 偷看时探起来一点，哆嗦时缩下去
+    }
+
+    func Calmly() {
+        self.fit = 1.0
+        self.Shiver = -1.0
+        self.Lean = 0.0; self.tLean = 0.0
+        self.pomPull = 0.0
+    }
+
+    // 像小狗一样甩：头和身子往两边拧，灰一边甩出来一边掉
+    func ShakeOff(_ secs: Double, _ to: Double) throws {
+        var from: Double = self.Grime
+        var ash: Double = self.Cake.Ash
+        var was: Int = -1
+        do {
+            var t: Double = 0.0
+            while t < secs {
+                var k: Double = t / secs
+                var n: Int = Int(t / 0.1)
+                var d: Int = n % 2 == 0 ? 1 : -1
+                self.tTilt = Double(d * (k < 0.15 || k > 0.85 ? 2 : 3)); self.Tilt = self.tTilt
+                self.tLean = -Double(d); self.Lean = self.tLean
+                self.pomPull = Double(d * 12)
+                self.tArmL = d > 0 ? 1.0 : -0.2; self.ArmL = self.tArmL
+                self.tArmR = d > 0 ? -0.2 : 1.0; self.ArmR = self.tArmR
+                self.tSink = 2.0; self.Sink = 2.0
+                self.tEye = 0.2
+                self.hatTip = n % 2 == 0 ? 3.0 : 0.0
+                self.Grime = from + (to - from) * k
+                self.Cake.Ash = min(1.0, ash + (from - to) * k)
+                self.Cake.AshX = self.X
+                if n != was {
+                    was = n
+                    do {
+                        var i: Int = 0
+                        while i < 6 {
+                            self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Stay = true; o.Kind = 2; o.X = Double(d) * (12.0 + self.rnd.NextDouble() * 8.0); o.Y = Double(-12 - i * 6); o.VX = Double(d) * (50.0 + self.rnd.NextDouble() * 70.0); o.VY = -50.0 - self.rnd.NextDouble() * 50.0; o.G = 330.0; o.Life = 0.42 + Double(i) * 0.035 })
+                            i += 1
+                        }
+                    }
+                    self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Stay = true; o.Kind = n % 2; o.X = Double(d * 24); o.Y = -16.0 - self.rnd.NextDouble() * 24.0; o.VX = Double(d * 22); o.VY = -12.0; o.Life = 0.7 })
+                }
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Grime = to
+        self.Tilt = 0.0; self.tTilt = 0.0
+        self.Lean = 0.0; self.tLean = 0.0
+        self.pomPull = 0.0
+        self.hatTip = 0.0
+        self.Hands(0.0)
+        self.tSink = 0.0
+    }
+
+    // 眼睛跟着那一发走
+    func Watch(_ r: Rocket!) {
+        var dx: Double = self.Cake.X + r.NowX - self.X
+        var dy: Double = r.NowY + 26.0
+        var d: Double = max(1.0, sqrt(dx * dx + dy * dy))
+        self.tTurn = max(-1.0, min(1.0, dx / d * 1.4)); self.gazeX = self.tTurn
+        self.gazeY = max(-1.0, min(1.0, dy / d * 1.4))
+    }
+
+    // 引线灭了它还不知道：把这一轮做完，正在偷看的话就再来一轮，最后睁着眼停下来
+    func Doubt(_ s: Int) throws {
+        var again: Bool = self.fit > Pet.Fit
+        while again || self.fit < Pet.Fit + self.one + self.both - 0.06 {
+            var was: Double = self.fit
+            self.Shiver += self.dt
+            self.Tremble()
+            if self.fit < was {
+                again = false
+            }
+            try tick()
+        }
+    }
+
+    func Soot(_ x: Double, _ y: Double, _ n: Int, _ wide: Double) {
+        do {
+            var i: Int = 0
+            while i < n {
+                self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Kind = i % 3 == 0 ? 1 : 0; o.X = x + (self.rnd.NextDouble() - 0.5) * wide; o.Y = y - self.rnd.NextDouble() * 14.0; o.VX = (self.rnd.NextDouble() - 0.5) * 30.0; o.VY = -16.0 - self.rnd.NextDouble() * 20.0; o.Life = 0.8 + self.rnd.NextDouble() * 0.7 })
+                i += 1
+            }
+        }
+    }
+
+    // 摆好烟花筒，点着，跑开捂住头。不响就凑过去看
+    func Fireworks() throws {
+        var kind: Int = self.Party < 0 ? self.rnd.Next(4) == 0 ? 1 : 0 : self.Party
+        var miss: Int = self.Miss   // 四次里大概有一次是哑炮
+        self.Miss = -1; self.Party = -1
+        self.fireIn = self.Eve ? 240.0 + self.rnd.NextDouble() * 240.0 : 900.0 + self.rnd.NextDouble() * 900.0
+        if self.On != nil {
+            try self.Descend()
+        }
+        if self.On != nil {
+            self.CutShort()
+            return
+        }
+        var lo: Double = self.BedL + 78.0
+        var hi: Double = self.BedR - 78.0   // 贴着边就往里走走，不然点着了没地方跑
+        if lo < hi && (self.X < lo || self.X > hi) {
+            try self.WalkTo(max(lo, min(hi, self.X)), Pet.WalkSpeed * 1.6)
+        }
+        try self.Room(Pet.CakeX + 34.0)
+        var s: Int = self.BedSide
+        var other: Double = self.X - Double(s) * Pet.CakeX   // 别摆在雪人脚下
+        if self.Scene != nil && abs(self.X + Double(s) * Pet.CakeX - self.Scene.X - SnowScene.ManX) < 50.0 && other - 34.0 > self.BedL && other + 34.0 < self.BedR {
+            self.BedSide = -s; s = self.BedSide
+        }
+        self.Sky = max(70.0, min(kind == 2 ? 190.0 : 170.0, self.Y - self.ZoneAt(self.X, self.Y).Top - 56.0))
+        var toGo: Double = self.ToNewYear()   // 离零点还有多久
+        var count: Bool = kind == 2 && toGo > 0.0 && toGo < 30.0
+        if count || self.gala {
+            miss = 0
+        }
+        self.gazeX = Double(s); self.tTurn = self.gazeX
+        self.gazeY = 1.0
+        self.Raise(0.7)
+        try self.Wait(0.25)
+        self.Raise(0.2)
+        self.Cake = with(FireShow(self.rnd)) { o in o.X = self.X + Double(s) * Pet.CakeX; o.Ground = self.Y; o.Side = -s; o.In = 0.01; o.Number = Mac.NewYear() }
+        do {
+            var t: Double = 0.0
+            while t < 0.32 {
+                self.Cake.In = max(0.01, t / 0.32)
+                try tick()
+                t += self.dt
+            }
+        }
+        self.Cake.In = 1.0
+        for d in [-1, 1] {
+            self.Bits.Add(with(Bit()) { o in o.Dust = true; o.X = Double(s) * Pet.CakeX + Double(d * 14); o.Y = -2.0; o.VX = Double(d * 26); o.VY = -14.0; o.Life = 0.3 })
+        }
+        try self.Wait(0.4)
+        if miss < 0 ? self.rnd.Next(2) == 0 : miss == 1 {
+            try self.Ignite(s, true, false)
+            self.NextFit()
+            self.one = 0.7
+            self.both = 0.9   // 躲好，哆嗦，偷看……怎么没火星
+            try self.Cower(s, Pet.Fit + self.one + self.both, 1.0)
+            self.Calmly()
+            self.Hands(0.0)
+            self.tSink = 1.0
+            self.tEye = 1.0   // 探头凑近看：真的没着
+            self.tTilt = Double(s * 2)
+            self.tLean = Double(s)
+            try self.Wait(0.7)
+            do {
+                var i: Int = 0
+                while i < 2 {
+                    self.tEye = 0.1
+                    try self.Wait(0.12)
+                    self.tEye = 1.0
+                    try self.Wait(0.22)
+                    i += 1
+                }
+            }
+            self.tTilt = 0.0
+            self.tLean = 0.0
+            self.tSink = 0.0
+            try self.Wait(0.25)
+            self.tEye = 0.1
+            self.tTurn = 0.0; self.gazeX = 0.0
+            self.gazeY = 1.0
+            self.Nod = 2.0
+            self.tSink = 4.0   // 低下头，叹口气
+            do {
+                var t: Double = 0.0
+                while t < 0.9 {
+                    self.blink = 1.0
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Nod = 0.0
+            self.tSink = 0.0
+            self.tEye = 1.0
+            self.gazeY = 0.0
+            try self.Wait(0.3)
+            try self.WalkTo(self.Cake.X - Double(s) * Pet.CakeX, 40.0)
+            self.gazeX = Double(s); self.tTurn = self.gazeX
+            try self.Wait(0.2)
+            try self.Ignite(s, false, true)
+        } else {
+            try self.Ignite(s, true, true)
+        }
+        var dud: Bool = kind == 1
+        var burn: Double = self.FuseFor > 0.0 ? self.FuseFor : 2.0 + self.rnd.NextDouble() * 6.0   // 2~8 秒，谁也不知道什么时候响
+        if self.gala && !count {
+            burn = 2.0   // 已经过了零点，别再磨蹭
+        }
+        if count {
+            burn = max(2.0, self.ToNewYear())   // 正好烧到零点
+        }
+        try self.Cower(s, dud ? burn * 0.7 : burn, dud ? 0.3 : 0.0)
+        if dud {
+            self.Cake.Lit = false
+            self.Cake.Fuse = 0.3   // 噗，灭了
+            var hx: Double = self.Cake.X - self.X
+            self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Stay = true; o.Kind = 1; o.X = hx - Double(s * 14); o.Y = -22.0; o.VY = -20.0; o.Life = 1.2 })
+            try self.Doubt(s)
+            self.Calmly()
+            self.tSink = 3.0
+            self.Hands(0.5)   // 不抖了：咦，怎么没响
+            try self.Wait(0.35)
+            do {
+                var i: Int = 0
+                while i < 2 {
+                    self.tEye = 0.1
+                    try self.Wait(0.12)
+                    self.tEye = 1.1
+                    try self.Wait(0.2)
+                    i += 1
+                }
+            }
+            self.Hands(0.0)
+            self.tSink = 0.0
+            self.tEye = 1.0
+            self.gazeY = 0.0
+            self.tTilt = Double(-s * 2)
+            self.Wonder = 0.0   // 歪着头想
+            do {
+                var t: Double = 0.0
+                while t < 1.7 {
+                    self.Wonder += self.dt
+                    if t > 0.85 {
+                        self.tTilt = Double(s * 2)
+                    }
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.Wonder = -1.0
+            self.tTilt = 0.0
+            try self.WalkTo(self.Cake.X - Double(s * 34), 32.0)
+            self.gazeX = Double(s); self.tTurn = self.gazeX
+            self.gazeY = 1.0
+            self.tTilt = Double(s * 2)
+            self.tLean = Double(s)   // 凑近了看
+            try self.Wait(0.9)
+            self.Nod = 2.0
+            try self.Wait(0.18)
+            self.Nod = 0.0
+            try self.Wait(0.5)
+            self.Cake.Fuse = 0.0
+            self.tEye = 1.3
+            self.gazeY = 0.0
+            try self.Wait(0.12)
+            self.Cake.Blast = 0.0
+            self.Grime = 1.0   // 砰！
+            var bx: Double = self.Cake.X - self.X
+            self.Soot(bx * 0.6, -14.0, 18, 80.0)
+            self.Cake.Burnt = true
+            self.hatTip = 40.0
+            self.tTilt = Double(-s * 4); self.Tilt = self.tTilt
+            self.tLean = -Double(s)
+            self.Hands(1.0)
+            self.ArmR = 1.0; self.ArmL = 1.0
+            self.pomPull = Double(-s * 9)
+            self.tEye = 1.3
+            self.gazeY = 0.0; self.gazeX = 0.0
+            do {
+                var t: Double = 0.0
+                while t < 0.3 {
+                    self.X -= Double(s * 130) * self.dt * (1.0 - t / 0.3)
+                    try tick()
+                    t += self.dt
+                }
+            }
+            self.tTilt = 0.0
+            self.tLean = 0.0
+            self.pomPull = 0.0
+            self.hatTip = 0.0
+            self.Hands(0.0)
+            try self.Wait(0.3)
+            self.tTurn = 0.0
+            self.crouchV = 80.0   // 帽子掉回头上
+            try self.Wait(0.9)
+            do {
+                var i: Int = 0
+                while i < 2 {
+                    self.tEye = 0.1
+                    try self.Wait(0.13)
+                    self.tEye = 1.0
+                    try self.Wait(0.3)
+                    i += 1
+                }
+            }
+            self.Nod = 2.0
+            self.tEye = 0.2   // 咳出一口烟
+            do {
+                var i: Int = 0
+                while i < 4 {
+                    self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Kind = 1; o.X = Double(s * (16 + i * 4)); o.Y = -12.0; o.VX = Double(s * (16 + i * 5)); o.VY = Double(-10 - i * 3); o.Life = 0.8 })
+                    i += 1
+                }
+            }
+            try self.Wait(0.25)
+            self.Nod = 0.0
+            self.tEye = 1.0
+            try self.Wait(0.7)
+            self.gazeY = 1.0
+            self.gazeX = -1.0
+            self.tArmL = 0.5   // 看看左手，看看右手：全黑了
+            try self.Wait(0.55)
+            self.tArmL = 0.0
+            self.tArmR = 0.5
+            self.gazeX = 1.0
+            try self.Wait(0.55)
+            self.Hands(0.0)
+            self.gazeY = 0.0; self.gazeX = 0.0
+            try self.Wait(0.25)
+            self.tSink = 6.0
+            self.tEye = 0.2   // 蹲下去攒劲，使劲甩
+            try self.Wait(0.4)
+            try self.ShakeOff(1.0, 0.42)
+            self.tEye = 1.0
+            self.crouchV = 60.0
+            try self.Wait(0.35)
+            self.gazeX = -1.0
+            self.gazeY = 1.0   // 低头一看，还花着呢
+            try self.Wait(0.4)
+            self.gazeX = 1.0
+            try self.Wait(0.35)
+            self.gazeY = 0.0; self.gazeX = 0.0
+            self.tSink = 6.0
+            self.tEye = 0.2
+            try self.Wait(0.25)
+            try self.ShakeOff(0.8, 0.0)
+            self.tEye = 1.0
+            self.crouchV = 60.0
+            try self.Wait(0.5)
+            self.tTurn = Double(s)   // 鼻子里还有灰：吸气，吸气……阿嚏！
+            do {
+                var i: Int = 1
+                while i <= 2 {
+                    self.tEye = 0.5
+                    self.tTilt = Double(-s * i)
+                    self.hatTip = Double(i) * 1.6
+                    self.tSink = -1.5
+                    self.Hands(0.2 * Double(i))
+                    try self.Wait(0.3)
+                    self.tTilt = -Double(s) * (Double(i) - 0.5)
+                    try self.Wait(0.12)
+                    i += 1
+                }
+            }
+            self.tEye = 0.1
+            self.tTilt = Double(-s * 3)
+            try self.Wait(0.28)
+            self.tTilt = Double(s * 3); self.Tilt = self.tTilt
+            self.tLean = Double(s); self.Lean = self.tLean
+            self.tSink = 5.0; self.Sink = 5.0
+            self.Hands(0.0)
+            self.hatTip = 12.0
+            self.pomPull = Double(s * 12)
+            do {
+                var i: Int = 0
+                while i < 9 {
+                    self.Bits.Add(with(Bit()) { o in o.Smoke = true; o.Stay = true; o.Kind = i % 3; o.X = Double(s * (20 + i)); o.Y = Double(-14 + (i % 3 - 1) * 3); o.VX = Double(s * (50 + i * 11)); o.VY = Double((i % 3 - 1) * 14 - 6); o.Life = 0.45 + Double(i) * 0.03 })
+                    i += 1
+                }
+            }
+            try self.Wait(0.16)
+            self.hatTip = 0.0
+            self.pomPull = 0.0
+            self.Cake.Kick = 0.14   // 喷嚏一震，筒里最后一发飞出来了
+            var late: Rocket! = self.Cake.Fire(Rocket.Heart, 0.0, -self.Sky * 0.74, 6, 6, 0.85)
+            try self.Wait(0.12)
+            self.tTilt = 0.0
+            self.tLean = 0.0
+            self.tSink = 0.0
+            self.tEye = 1.3
+            self.hatTip = 2.6
+            while late.Age < 0.3 {
+                self.Watch(late)
+                try tick()
+            }
+            self.tEye = 1.0
+            self.Happy = true
+            self.Hands(0.6)
+            try self.Wait(1.5)
+        } else {
+            self.Cake.Lit = false
+            self.Cake.Fuse = 0.0
+            var plan: [[Int]] = kind == 2 ? [[Rocket.Ball, -44, 78, 1, 0], [Rocket.Ball, 40, 92, 2, 7], [Rocket.Ring, -6, 66, 3, 0], [Rocket.Willow, -62, 96, 0, 0], [Rocket.Ball, 58, 74, 4, 6], [Rocket.Year, 0, 86, 0, 0], [Rocket.Me, -72, 56, 5, 7], [Rocket.Heart, 74, 56, 6, 6], [Rocket.Willow, 0, 100, 0, 0], [Rocket.Ball, -50, 86, 1, 0], [Rocket.Ball, 50, 86, 2, 7]] : [[Rocket.Ball, -8, 80, 1, 0], [Rocket.Ring, 34, 94, 2, 7], [Rocket.FishKind, -34, 72, 3, 7], [Rocket.Ball, 20, 84, 4, 6], [Rocket.Willow, -4, 98, 0, 0]]
+            var gaps: [Double] = kind == 2 ? [0.5, 0.5, 0.45, 0.5, 1.3, 0.7, 0.5, 2.2, 0.35, 0.35, 0.0] : [1.25, 1.0, 1.7, 0.8, 0.0]
+            var at: Int = 0
+            var wait: Double = 0.0
+            var cheer: Double = -1.0
+            var all: Double = 0.0
+            var first: Rocket! = nil
+            while at < plan.Length || !self.Cake.Quiet {
+                all += self.dt
+                if at < plan.Length {
+                    wait -= self.dt
+                }
+                if at < plan.Length && wait <= 0.0 {
+                    var q: [Int] = plan[at]
+                    var shell: Rocket! = self.Cake.Fire(q[0], Double(s * -26 + q[1]), -self.Sky * Double(q[2]) / 100.0, q[3], q[4])
+                    if first == nil {
+                        first = shell
+                    }
+                    self.popped = true
+                    wait = gaps[at]
+                    at += 1
+                }
+                if first.Age < 0.0 {
+                    self.Watch(first)
+                    self.tEye = 1.2
+                    self.hatTip = 2.6
+                    if all < 0.25 {
+                        self.Shiver += self.dt
+                        self.Tremble()
+                    } else {
+                        if self.Shiver >= 0.0 {
+                            self.Calmly()
+                        }
+                        self.tSink = 2.0
+                        self.Hands(0.5)
+                    }
+                } else if cheer < 0.0 {
+                    cheer = 0.0
+                    self.tSink = 0.0
+                    self.tEye = 1.3
+                    self.hatTip = 2.6
+                    self.Hands(0.5)
+                } else {
+                    cheer += self.dt
+                    var last: Rocket! = self.Cake.Shells.Count > 0 ? self.Cake.Shells[self.Cake.Shells.Count - 1] : nil
+                    if last != nil {
+                        self.Watch(last)
+                    } else {
+                        self.tTurn = 0.0; self.gazeX = 0.0
+                        self.gazeY = -1.0
+                    }
+                    if cheer > 0.5 {
+                        self.tEye = 1.1
+                    }
+                    var jump: Bool = cheer > 1.2 && fmod(cheer, 2.6) < 1.0   // 看高兴了就蹦两下
+                    self.Happy = jump
+                    self.Cheer(fmod(cheer, 2.6), jump)
+                    self.Hands(jump ? 0.9 : 0.35)
+                }
+                try tick()
+            }
+            self.Hop = 0.0
+            self.tSink = 0.0
+        }
+        self.hatTip = 0.0
+        self.Happy = true
+        self.gazeY = 0.0; self.gazeX = 0.0
+        self.tTurn = 0.0
+        self.Hands(0.3)
+        self.Love(1)
+        self.Love(-1)
+        if self.Cake.Box {
+            self.Cake.Box = false
+            self.Cake.Out = 0.0
+            self.Cake.Ash = 0.0
+        }
+        try self.Wait(1.2)
+        self.Happy = false
+        self.Hands(0.0)
+        self.Cake = nil
+        self.gala = false
+        try self.Wait(0.4)
     }
 }
