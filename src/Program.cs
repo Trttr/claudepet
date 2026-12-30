@@ -120,6 +120,10 @@ class Program
     readonly Overlay snowWin = new Overlay(true, new View(SnowScene.HalfW * 2, SnowScene.Height + SceneBelow, SnowScene.HalfW, SnowScene.Height));
     readonly Overlay globeWin = new Overlay(false, new View(GlobeW, GlobeH, GlobeW / 2, GlobeH - 4));
     const double GlobeW = 64, GlobeH = 60;
+    readonly Overlay fireWin = new Overlay(true, new View(FireW, FireH, FireW / 2, FireH - 4));      // 烟花筒和天上的烟花
+    const double FireW = 320, FireH = 264;
+    bool hadFire;
+    int fireStill;                                  // 停下来以后再画几次，最后的样子才画得上
     readonly List<Overlay> litterWins = new List<Overlay>();      // 扔掉的杂物，一件一个窗口，用到才开
     readonly Litter[] littered = new Litter[Pet.MaxLitter];
     readonly int[] litterLook = new int[Pet.MaxLitter];
@@ -215,6 +219,9 @@ class Program
         snowWin.Show();
         globeWin.Owner = snowWin;
         globeWin.Show();
+        fireWin.View.Paint = dc => { if (pet.Cake != null) Art.DrawShow(dc, pet.Cake); };
+        fireWin.Owner = snowWin;
+        fireWin.Show();
         petWin.Owner = snowWin;                      // 保证桌宠始终在雪景前面
         petWin.Show();
         dpi = PresentationSource.FromVisual(petWin).CompositionTarget.TransformToDevice.M11;
@@ -319,6 +326,7 @@ class Program
         double k = U / dpi;
         globeWin.Width = GlobeW * k; globeWin.Height = GlobeH * k;
         petWin.Width = WinW * k; petWin.Height = WinH * k;
+        fireWin.Width = FireW * k; fireWin.Height = FireH * k;
         snowWin.Width = SnowScene.HalfW * 2 * k; snowWin.Height = (SnowScene.Height + SceneBelow) * k;
         foreach (var w in litterWins) { w.Width = LitterW * k; w.Height = LitterH * k; }
         for (int i = 0; i < litterLook.Length; i++) litterLook[i] = -1;
@@ -359,6 +367,7 @@ class Program
         px = newPx;
         pet.X *= k; pet.Y *= k;
         if (pet.Building) { pet.Interrupt(); pet.Scene = null; }
+        if (pet.Cake != null) { pet.Interrupt(); pet.Cake = null; }
         if (pet.Scene != null) { pet.Scene.X *= k; pet.Scene.Ground *= k; pet.Scene.Dirty = true; }
         if (pet.Globe != null) { pet.Globe.X *= k; pet.Globe.Y *= k; }
         foreach (var l in pet.Litters) { l.X *= k; l.Y *= k; }
@@ -395,6 +404,7 @@ class Program
         petWin.Opacity = hidden ? 0 : 1;
         var sc = pet.Scene; var g = pet.Globe;
         snowWin.Opacity = sc == null ? hidden ? 0 : 1 : Shown(sc.X, sc.Ground);
+        fireWin.Opacity = pet.Gala ? 1 : pet.Cake == null ? hidden ? 0 : 1 : Shown(pet.Cake.X, pet.Cake.Ground);
         globeWin.Opacity = g != null ? g.Held ? 1 : Shown(g.X, g.Y) : snowWin.Opacity;
         for (int i = 0; i < litterWins.Count; i++) litterWins[i].Opacity = littered[i] == null ? hidden ? 0 : 1 : Shown(littered[i].X, littered[i].Y);
     }
@@ -423,7 +433,7 @@ class Program
             if (panel != null && panel.Tab == 1) panel.Redraw();             // 雪人能不能打包、展开会变
             screens = WF.Screen.AllScreens;
             taken = Array.ConvertAll(screens, s => Desktop.Taken(s.Bounds, petWin.Handle, snowWin.Handle, globeWin.Handle));
-            bool full = !pet.Dragging && Busy(CurrentScreen());       // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
+            bool full = !pet.Dragging && !pet.Gala && Busy(CurrentScreen());       // 全屏的游戏、视频：先躲起来，过一会儿还没退出就换一块屏幕
             if (full && !hidden) hiddenAt = now;
             int here = -1, there = -1;
             if (full && now - hiddenAt > 1.2 && !my.Calm)
@@ -474,7 +484,7 @@ class Program
 
         // 拖拽和下落要跟手，其余时候按像素动画的帧率刷新
         sincePaint += dt;
-        if (sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
+        if (sincePaint < (pet.Loose || pet.Coming || pet.Shift != 0 || pet.Lap > 0 || pet.Logs > 0 || pet.Out >= 0 || pet.Cake != null || pet.Grime > 0 || pet.Chair || pet.Poof >= 0 || pet.Toe != 0 ? 1 / 30.0 : Frame) && !pet.Dragging && !pet.Airborne && !pet.Shaking && !pet.Sliding && !pet.Tucking && pet.Angle == 0 && !carried
             && !(pet.Globe != null && (pet.Globe.Held || pet.Globe.VY > 0)) && !(pet.Scene != null && pet.Scene.VY > 0)) return;
         sincePaint = 0;
 
@@ -490,6 +500,11 @@ class Program
         if (sc != null) snowWin.MoveTo((Art.Q(sc.X) - SnowScene.HalfW) * U, (sc.Ground - SnowScene.Height) * U);
         if (sc != null ? sc.Dirty || !hadScene : hadScene) snowWin.View.Redraw(px, dpi, 0);
         hadScene = sc != null;
+        var w = pet.Cake;
+        if (w != null) fireWin.MoveTo((Art.Q(w.X) - FireW / 2) * U, (w.Ground - FireH + 4) * U);
+        if (w != null ? w.Moving || !hadFire || fireStill++ < 3 : hadFire) fireWin.View.Redraw(px, dpi, 0);
+        if (w == null || w.Moving) fireStill = 0;
+        hadFire = w != null;
         var g = pet.Globe;
         int kind = g != null ? 2 : pet.CanPack ? 1 : 0;
         if (g != null) globeWin.MoveTo((g.X - GlobeW / 2) * U, (g.Y - GlobeH + 4) * U);

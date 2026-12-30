@@ -82,6 +82,7 @@ class Sprite
         }
         if (s.Body == null) throw new Exception("pet.svg 里没有 id=\"body\" 的分组");
         s.Shade();
+        s.Black = s.Burnt();
         return s;
     }
 
@@ -105,6 +106,25 @@ class Sprite
             Rect b = Feet[i].Box;
             Feet[i].Add(b.X, b.Y, b.Width, b.Height, dark);
         }
+    }
+
+    // 被炸黑的样子：身上全是灰，只剩两只白眼睛
+    public Sprite Black;
+    Sprite Burnt()
+    {
+        var b = new Sprite { W = W, H = H, Body = Burn(Body), ArmL = Burn(ArmL), ArmR = Burn(ArmR) };
+        foreach (var f in Feet) b.Feet.Add(Burn(f));
+        foreach (var o in Others) b.Others.Add(Burn(o));
+        if (Eyes != null) { b.Eyes = new Part { Name = "eyes" }; foreach (Rect r in Eyes.Rects) { b.Eyes.Add(r.X, r.Y, r.Width, r.Height, Colors.White); b.Eyes.Box.Union(r); } }
+        b.Black = b;
+        return b;
+    }
+    static Part Burn(Part p)
+    {
+        if (p == null) return null;
+        var n = new Part { Name = p.Name, Box = p.Box };
+        for (int i = 0; i < p.Rects.Count; i++) { Rect r = p.Rects[i]; n.Add(r.X, r.Y, r.Width, r.Height, Mix(((SolidColorBrush)p.Fills[i]).Color, Color.FromRgb(40, 38, 46), .84)); }
+        return n;
     }
 
     static Color Mix(Color a, Color b, double t)

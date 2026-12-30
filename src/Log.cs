@@ -14,6 +14,10 @@ class Log
 
     // ~~~~~~ 显示成一直在跳的乱码。发布新版本时在最上面加一条，版本号和 Updates.cs 里的一致。每条一行左右，小更新一两句带过
     static readonly Log[] all = {
+        new Log { V = new Version(1, 7, 0), Day = "2026.12.30", Zh = new[] {
+            "新增放烟花。", "跨年夜有惊喜。" }, En = new[] {
+            "New: fireworks.", "A surprise on New Year's Eve." },
+            Joke = new[] { "烟花已通过安全测试，虽然会有一半的概率点不着。", "Fireworks passed safety testing, though half fail to light." } },
         new Log { V = new Version(1, 6, 2), Day = "2026.12.27", Zh = new[] {
             "屏幕全屏时，宠物会换到别的屏幕。", "修复雪人等会盖在全屏画面上。" }, En = new[] {
             "Moves to another screen when one goes full screen.", "Fixed the snowman showing over full-screen programs." },

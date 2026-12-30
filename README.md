@@ -72,7 +72,11 @@ The project was formerly named claudepet. The repository and the program file ke
 
 <img src="docs/sled.gif" width="840" alt="Sled">
 
-Most of these can also be started, or turned off, in the settings. While a program is in full screen, the pet moves to another monitor, or is hidden if there is none.
+**Fireworks**: lights the fuse and runs. It does not always go as planned.
+
+<img src="docs/fireworks.gif" width="560" alt="Fireworks">
+
+Most of these can also be started, or turned off, in the settings. While a program is in full screen, the pet moves to another monitor, or is hidden if there is none. The only exception is midnight on New Year's Eve.
 
 ## Fish log
 
@@ -114,6 +118,7 @@ Run `build.cmd`. It uses the C# compiler included with Windows (.NET Framework 4
 | File | Contents |
 | --- | --- |
 | `src/Pet.cs` | Behaviour and physics |
+| `src/FirePet.cs`, `src/Fireworks.cs`, `src/FireArt.cs` | Fireworks |
 | `src/Art.cs` | Drawing |
 | `src/Program.cs` | Windows and mouse input |
 | `src/Panel.cs` | Settings window |
@@ -215,7 +220,11 @@ macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 
 <img src="docs/sled.gif" width="840" alt="滑雪橇">
 
-以上动作大多可以在设置中手动触发，也可以单独关闭。有程序全屏时，宠物会换到其他显示器；没有其他显示器时自动隐藏。
+**放烟花**：点着引线就跑，不过不一定顺利。
+
+<img src="docs/fireworks.gif" width="560" alt="放烟花">
+
+以上动作大多可以在设置中手动触发，也可以单独关闭。有程序全屏时，宠物会换到其他显示器；没有其他显示器时自动隐藏。只有跨年零点例外。
 
 ## 图鉴
 
@@ -257,6 +266,7 @@ macOS 13 或更新的系统请看 [Mac 版](mac/README.md)。
 | 文件 | 内容 |
 | --- | --- |
 | `src/Pet.cs` | 行为和物理 |
+| `src/FirePet.cs`、`src/Fireworks.cs`、`src/FireArt.cs` | 放烟花 |
 | `src/Art.cs` | 绘制 |
 | `src/Program.cs` | 窗口和鼠标输入 |
 | `src/Panel.cs` | 设置窗口 |

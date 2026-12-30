@@ -32,7 +32,7 @@ class Plat
 class Zone { public double L, R, Top, Floor; public bool Busy; }       // Busy：被全屏的程序占着
 
 // 桌宠的动作和物理。只管数值，不碰窗口。
-class Pet
+partial class Pet
 {
     public const double HalfW = 24, Tall = 32;
     const double Gravity = 320, WalkSpeed = 26;
@@ -266,6 +266,7 @@ class Pet
             case "roast": a = Roasting(); break;
             case "read": a = Reading(); break;
             case "news": a = Tell(); break;
+            case "party": a = Fireworks(); break;
         }
         act = AfterLanding(a).GetEnumerator();
     }
@@ -280,6 +281,8 @@ class Pet
     {
         if (Building && Scene != null) Scene.StartMelt();
         Building = false;
+        CutShort();
+        if (Cake != null) Cake.Clear();                       // 烟花筒收走，已经飞上天的让它放完
         act = null; free = false;
         if (Hanging) LetGo();
         if (!air) VX = 0;
@@ -322,7 +325,7 @@ class Pet
         skating = Skates = Loosed = false; SledPuff = Bam = -1; tPush = pomPull = 0;
         HasCard = CardSunk = Knocking = sliding = Strain = false; Tap = tTap = 0;
         WipeSide = 0; Drops = 0;
-        Fond = Happy = false; hatTip = 0;
+        Fond = Happy = false; hatTip = 0; Match = 0; Grime = 0; Wonder = Shiver = -1; ArmOut = 0; Wince = 0;
         Chair = Paw = Pocket = LensOn = BookBack = false; Book = Lens = Dent = Turning = 0; Poof = PageT = Glint = -1;
         Logs = Fire = Stick = Twig = Roast = 0; Broke = -1; Out = -1; Bites = 0; Ablaze = Flip = AtMouth = false;
         Lap = tLap = LapOpen = LapText = LapBar = Stow = 0; Thought = Idea = -1; Toe = ToeUp = 0; LapShow = 0;
@@ -337,6 +340,7 @@ class Pet
         Grabbed = Dragging ? Grabbed + dt : 0;
         Sense();
         Feel();
+        Welcome();
         if (!Dragging)
         {
             Footing();                                        // 先确认脚下还在，再继续动作
@@ -403,6 +407,8 @@ class Pet
             }
         }
         Embers();
+        if (Cake != null) { Cake.Update(dt); if (Cake.Gone) Cake = null; }
+        fireIn -= dt;
         FlySled();
         foreach (var b in Bits) if (b.Stay) { b.X -= X + Shift - wasX; b.Y -= Y - wasY; }       // 留在原地的，不跟着它走
         wasX = X + Shift; wasY = Y;
@@ -908,6 +914,7 @@ class Pet
         if (Music && (!wearing || rnd.Next(100) < (Calm ? 85 : 28))) return Listen(12 + rnd.NextDouble() * 14, false);
         if (Calm) { if (codeIn < 0 && Ok("code") && rnd.Next(6) == 0) return Code(); if (readIn < 0 && Ok("read") && rnd.Next(6) == 0) return Reading(); if (fishIn < 0 && Ok("fish") && rnd.Next(6) == 0) return GoFishing(); if (Ok("sleep") && rnd.Next(4) == 0) return Sleep(30); free = true; return Idle(4); }
         if (Late && nudgeIn <= 0 && Clocks.Count > 0) return Nudge();
+        if (Eve && Due) return Fireworks();
         int r = rnd.Next(100);
         if (Ok("climb") && (done == 2 || done == 3 || r < (On != null ? 40 : 22))) return Explore();
         if (Ok("cross") && On == null && rnd.Next(100) < 12 && (Beside(ZoneAt(X, Y), -1) ?? Beside(ZoneAt(X, Y), 1)) != null) return Cross();
@@ -923,7 +930,8 @@ class Pet
         if (fishIn < 0 && Ok("fish") && rnd.Next(100) < 60) return GoFishing();
         if (roastIn < 0 && Ok("roast") && rnd.Next(100) < 60) return Roasting();
         if (readIn < 0 && Ok("read") && rnd.Next(100) < 60) return Reading();
-        if (snowIn < 0 && Ok("snow") && Scene == null && Globe == null) return BuildSnowman();
+        if (Due && rnd.Next(100) < 60) return Fireworks();
+        if (snowIn < 0 && Ok("snow") && !Soon && Scene == null && Globe == null) return BuildSnowman();
         if (Ok("wave")) return Wave();
         free = true;
         return Idle(3);

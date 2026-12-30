@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 
 // 真像素绘制：先画到低分辨率画布（2 个 svg 单位 = 1 个像素），再整数倍放大。
 // 所有位置都用 Q() 对齐到像素格；每样东西只用 2~3 个平涂色阶。
-static class Art
+static partial class Art
 {
     public const double Cell = 2;
 
@@ -20,7 +20,8 @@ static class Art
     static readonly Brush[][] Cloth = {                       // 0 最亮 1 亮 2 主色 3 暗
         new[] { B("#A6CDF6"), B("#559CE4"), B("#2C66AE"), B("#154082") },
         new[] { B("#FBBDC1"), B("#F07F88"), B("#CF4058"), B("#932A42") },
-        new[] { B("#B4EAD3"), B("#74D0AC"), B("#35997C"), B("#216556") } };
+        new[] { B("#B4EAD3"), B("#74D0AC"), B("#35997C"), B("#216556") },
+        new[] { B("#8A8790"), B("#625F69"), B("#45434C"), B("#2B2930") } };
     static readonly Brush White = B("#FFFFFF"),
         FlakeBlue = B("#B4CDF2"), Water = B("#9CC6F0"), HatShadow = B("#50401028");
 
@@ -231,11 +232,12 @@ static class Art
         if (p.Rod > 0) DrawRod(dc, p);
         if (p.Logs > 0 || p.Out >= 0) DrawFire(dc, p);
         if (p.Stick > 0) DrawStick(dc, p);
+        if (p.Match > 0) DrawMatch(dc, s, p);
         if (p.Chair) DrawChair(dc, p);
         double hop = Q(p.Hop);
         if (hop > 0) dc.PushTransform(new TranslateTransform(0, -hop));
         if (p.Catch != null && p.CatchBack) DrawCatch(dc, s, p);
-        if (p.InBed) DrawBed(dc, s, p); else DrawFigure(dc, s, p);
+        if (p.InBed) DrawBed(dc, s, p); else if (p.Grime > 0) DrawGrimy(dc, s, p); else DrawFigure(dc, s, p);
         if (p.Lap > 0)                                        // 蹦起来时键盘留在地上，窗口被头顶着往上走
         {
             if (hop > 0) dc.Pop();
@@ -270,6 +272,8 @@ static class Art
             else Map(dc, !b.Z ? HeartMap : ZMaps[b.Age < 2 ? 0 : 1], b.X, b.Y, 0, false);
         if (p.Phones > 0 && p.Phones < 1) DrawPutOn(dc, p);
         if (p.Puzzled) DrawAsk(dc, p.Grabbed - 2, -74);
+        if (p.Shiver >= 0) DrawShiver(dc, p);
+        if (p.Wonder >= 0) DrawWonder(dc, p);
         if (p.Baffled >= 0) DrawAsk(dc, p.Baffled, p.Hat >= 0 ? -76 : -52);
         if (p.Smack >= 0 && p.Smack < .15) DrawSmack(dc, p.Smack);
     }
@@ -1569,8 +1573,10 @@ static class Art
         if (s.Eyes != null)
         {
             double ex = Q(p.Turn * 2 + p.LookX * 1.4), ey = Q(p.LookY * 1.4);
+            if (p.Squeeze > 0) { ex = Math.Max(-Cell, Math.Min(Cell, ex)); ey = 0; }      // 闭上的眼睛宽一些，别贴到脸边
             dc.PushTransform(new TranslateTransform(ex, ey));
-            if (p.Strain) foreach (Rect e in s.Eyes.Rects) StrainEye(dc, e, s.Eyes.Fills[0]);
+            if (p.Squeeze > 0) DrawScared(dc, s, p);
+            else if (p.Strain) foreach (Rect e in s.Eyes.Rects) StrainEye(dc, e, s.Eyes.Fills[0]);
             else if (p.Speechless >= 0)                       // 无语：两条横线，刚开始那一下短一点。戴帽子时低一格
                 foreach (Rect e in s.Eyes.Rects)
                 {
@@ -1616,8 +1622,8 @@ static class Art
     static void DrawUpper(DrawingContext dc, Sprite s, Pet p, bool bouncing, bool face)
     {
         double tuck = Q(8 * Math.Min(1, p.Lie * 3));          // 躺下时手收到身子后面
-        if (s.ArmL != null && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0 && p.BedSide > 0)) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
-        if (s.ArmR != null && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0 && p.BedSide < 0)) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
+        if (s.ArmL != null && p.WipeSide >= 0 && !p.Holding && !(p.Both > 0 && p.BedSide > 0) && !(p.ArmOut > 0 && p.BedSide < 0)) Moved(dc, s.ArmL, tuck, Q(-p.ArmL * 12));
+        if (s.ArmR != null && !p.Paw && !p.Knocking && !p.Holding && p.WipeSide <= 0 && !(p.Both > 0 && p.BedSide < 0) && !(p.ArmOut > 0 && p.BedSide > 0)) Moved(dc, s.ArmR, -tuck, Q(-p.ArmR * 12));    // 拍的那只手画在照片前面
         Rect t = s.Body.Box;
         double down = p.Hat >= 0 ? Q(p.HatDown) : 0;
         double brim = t.Y + Cell * 2 - Q(p.HatLift) + down;
@@ -1669,11 +1675,12 @@ static class Art
     {
         double cuff = bottom - HatCuff.Length * Cell, dome = cuff - HatDome.Length * Cell;
         double swing = Q(p.PomX), lag = Q(p.PomX * .45);
+        int hat = grimy ? 3 : p.Hat;
         double pomY = dome - (HatPom.Length - 1) * Cell + (bouncing ? Cell : 0);
-        Map(dc, HatPom, cx + swing, pomY + HatPom.Length, p.Hat, false);
+        Map(dc, HatPom, cx + swing, pomY + HatPom.Length, hat, false);
         for (int i = 0; i < HatDome.Length; i++)              // 帽顶两行比下面软，会跟着歪
-            Map(dc, new[] { HatDome[i] }, cx + (i < 2 ? lag : 0), dome + i * Cell + 1, p.Hat, false);
-        Map(dc, HatCuff, cx, cuff + HatCuff.Length, p.Hat, false);
+            Map(dc, new[] { HatDome[i] }, cx + (i < 2 ? lag : 0), dome + i * Cell + 1, hat, false);
+        Map(dc, HatCuff, cx, cuff + HatCuff.Length, hat, false);
         Drift(dc, PomSnow, p.HatSnow, Q(cx + swing - 6), Q(pomY));
         Drift(dc, DomeSnow, p.HatSnow, Q(cx - 16), dome);
     }
